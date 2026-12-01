@@ -1,26 +1,194 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-nunito), ui-sans-serif, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, monospace;
+  --font-heading: var(--font-nunito), ui-sans-serif, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-light: var(--primary-light);
+  --color-primary-dark: var(--primary-dark);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-special: var(--special);
+  --color-special-foreground: var(--special-foreground);
+  --color-special-soft: var(--special-soft);
+  --color-orange: var(--orange);
+  --color-navy: var(--navy);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: 8px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-4xl: 9999px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: #f3faf4;
+  --foreground: #3c3c3c;
+  --card: #ffffff;
+  --card-foreground: #3c3c3c;
+  --popover: #ffffff;
+  --popover-foreground: #3c3c3c;
+  --primary: #58cc02;
+  --primary-foreground: #ffffff;
+  --primary-light: #a5ed6e;
+  --primary-dark: #46a900;
+  --secondary: #1cb0f6;
+  --secondary-dark: #1899d6;
+  --secondary-foreground: #ffffff;
+  --muted: #eef2ec;
+  --muted-foreground: #777777;
+  --accent: #e8f9dc;
+  --accent-foreground: #3c3c3c;
+  --destructive: #ff4b4b;
+  --destructive-dark: #e03c3c;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #ffe4e4;
+  --info: #1cb0f6;
+  --info-foreground: #086a96;
+  --info-soft: #d9f3fd;
+  --warning: #ffc800;
+  --warning-foreground: #7a5600;
+  --warning-soft: #fff4cc;
+  --success-foreground: #2f6b00;
+  --success-soft: #e5f8d0;
+  --special: #9069cd;
+  --special-foreground: #5a3d96;
+  --special-soft: #f0e9f8;
+  --orange: #ff9600;
+  --navy: #100f3e;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: #58cc02;
+  --chart-1: #58cc02;
+  --chart-2: #1cb0f6;
+  --chart-3: #ffc800;
+  --chart-4: #ff9600;
+  --chart-5: #9069cd;
+  --radius: 12px;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3c3c3c;
+  --sidebar-primary: #58cc02;
+  --sidebar-primary-foreground: #100f3e;
+  --sidebar-accent: #e8f9dc;
+  --sidebar-accent-foreground: #2f6b00;
+  --sidebar-border: #e5e7eb;
+  --sidebar-ring: #58cc02;
+}
+
+.dark {
+  --background: #100f3e;
+  --foreground: #f7f9f6;
+  --card: #1c1b4a;
+  --card-foreground: #f7f9f6;
+  --popover: #1c1b4a;
+  --popover-foreground: #f7f9f6;
+  --primary: #58cc02;
+  --primary-foreground: #ffffff;
+  --primary-light: #a5ed6e;
+  --primary-dark: #46a900;
+  --secondary: #1cb0f6;
+  --secondary-dark: #1899d6;
+  --secondary-foreground: #ffffff;
+  --muted: #2a2858;
+  --muted-foreground: #c4c4d4;
+  --accent: #243318;
+  --accent-foreground: #a5ed6e;
+  --destructive: #ff4b4b;
+  --destructive-dark: #e03c3c;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #4a1f2a;
+  --info: #1cb0f6;
+  --info-foreground: #9adfff;
+  --info-soft: #12384a;
+  --warning: #ffc800;
+  --warning-foreground: #ffe08a;
+  --warning-soft: #3d3414;
+  --success-foreground: #a5ed6e;
+  --success-soft: #243318;
+  --special: #9069cd;
+  --special-foreground: #d4c4f0;
+  --special-soft: #2d2444;
+  --orange: #ff9600;
+  --navy: #100f3e;
+  --border: rgb(255 255 255 / 12%);
+  --input: rgb(255 255 255 / 16%);
+  --ring: #58cc02;
+  --chart-1: #58cc02;
+  --chart-2: #1cb0f6;
+  --chart-3: #ffc800;
+  --chart-4: #ff9600;
+  --chart-5: #9069cd;
+  --sidebar: #16153f;
+  --sidebar-foreground: #f7f9f6;
+  --sidebar-primary: #58cc02;
+  --sidebar-primary-foreground: #100f3e;
+  --sidebar-accent: #243318;
+  --sidebar-accent-foreground: #a5ed6e;
+  --sidebar-border: rgb(255 255 255 / 12%);
+  --sidebar-ring: #58cc02;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-[15px] font-medium text-foreground antialiased;
+  }
+  h1 {
+    @apply text-[30px] leading-tight font-extrabold tracking-tight;
+  }
+  h2 {
+    @apply text-2xl leading-tight font-extrabold tracking-tight;
+  }
+  h3 {
+    @apply text-lg leading-snug font-bold;
+  }
 }
