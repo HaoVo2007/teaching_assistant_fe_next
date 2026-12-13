@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { QuestionAnswer } from "@/components/dashboard/homework-questions"
+import { QuestionFilterSelect, QuestionFilterSummary } from "@/components/dashboard/question-filters"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -106,7 +107,6 @@ export function HomeworkEditor({ homeworkId }: { homeworkId?: string }) {
         title: title.trim(),
         description: description.trim(),
         question_ids: selected.map((item) => item.id),
-        question_set_id: "",
         due_date: dueDate.trim(),
       }, token)
       return "saved" as const
@@ -363,7 +363,7 @@ function QuestionSource({
     subject !== "all" ? { key: "subject", label: bank.subject, value: bank.subjects[subject] } : null,
     grade !== "all" ? { key: "grade", label: bank.grade, value: gradeLabel(bank, grade) } : null,
     difficulty !== "all" ? { key: "difficulty", label: bank.difficulty, value: difficultyLabel(bank, difficulty) } : null,
-  ].filter((item) => item !== null)
+  ]
 
   function clearFilters() {
     setName("")
@@ -396,26 +396,12 @@ function QuestionSource({
         <input value={name} placeholder={bank.searchPlaceholder} aria-label={bank.search} onChange={(event) => setName(event.target.value)} className="h-12 w-full rounded-2xl bg-[#f5f6f7] pr-4 pl-11 text-[15px] font-medium outline-none" />
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MiniSelect label={bank.type} value={type} options={[{ value: "all", label: bank.allTypes }, ...questionTypes.map((item) => ({ value: item, label: questionTypeLabel(bank, item) }))]} onChange={(value) => setType(value as QuestionType | "all")} />
-        <MiniSelect label={bank.subject} value={subject} options={[{ value: "all", label: bank.allSubjects }, ...subjectCodes.map((item) => ({ value: item, label: bank.subjects[item] }))]} onChange={(value) => setSubject(value as SubjectCode | "all")} />
-        <MiniSelect label={bank.grade} value={grade} options={[{ value: "all", label: bank.allGrades }, ...gradeCodes.map((item) => ({ value: item, label: gradeLabel(bank, item) }))]} onChange={(value) => setGrade(value as GradeCode | "all")} />
-        <MiniSelect label={bank.difficulty} value={difficulty} options={[{ value: "all", label: bank.allDifficulties }, ...difficultyCodes.map((item) => ({ value: item, label: difficultyLabel(bank, item) }))]} onChange={(value) => setDifficulty(value as DifficultyCode | "all")} />
+        <QuestionFilterSelect label={bank.type} value={type} options={[{ value: "all", label: bank.allTypes }, ...questionTypes.map((item) => ({ value: item, label: questionTypeLabel(bank, item) }))]} onChange={setType} />
+        <QuestionFilterSelect label={bank.subject} value={subject} options={[{ value: "all", label: bank.allSubjects }, ...subjectCodes.map((item) => ({ value: item, label: bank.subjects[item] }))]} onChange={setSubject} />
+        <QuestionFilterSelect label={bank.grade} value={grade} options={[{ value: "all", label: bank.allGrades }, ...gradeCodes.map((item) => ({ value: item, label: gradeLabel(bank, item) }))]} onChange={setGrade} />
+        <QuestionFilterSelect label={bank.difficulty} value={difficulty} options={[{ value: "all", label: bank.allDifficulties }, ...difficultyCodes.map((item) => ({ value: item, label: difficultyLabel(bank, item) }))]} onChange={setDifficulty} />
       </div>
-      {activeFilters.length > 0 ? (
-        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6b7280]">
-          {activeFilters.map((item, index) => (
-            <span key={item.key}>
-              {index > 0 ? <span className="mr-2 text-[#d0d5d0]">·</span> : null}
-              <span className="text-[#7d8a78]">{item.label}: </span>
-              <span className="font-bold text-[#1c1c1c]">{item.value}</span>
-            </span>
-          ))}
-          <button type="button" onClick={clearFilters} className="inline-flex h-6 items-center gap-1 rounded-full bg-[#ffe8e8] px-2.5 text-xs font-bold text-[#d64545]">
-            <X className="size-3.5" />
-            {bank.clear}
-          </button>
-        </p>
-      ) : null}
+      <QuestionFilterSummary className="mt-4" filters={activeFilters} clear={{ label: bank.clear, onClick: clearFilters }} />
       {questions.isError ? (
         <p className="mt-4 text-sm font-bold text-destructive">{translateError(locale, errorCode)} {errorCode === "UNAUTHORIZED" ? <Link href="/login" className="text-[#3b82f6]">{t.login.title}</Link> : null}</p>
       ) : questions.isPending ? (
@@ -442,7 +428,7 @@ function QuestionSource({
       )}
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full sm:w-40">
-          <MiniSelect label={bank.pageSize} value={String(pageSize)} options={questionPageSizes.map((size) => ({ value: String(size), label: String(size) }))} onChange={(value) => setPageSize(Number(value))} />
+          <QuestionFilterSelect label={bank.pageSize} value={String(pageSize)} options={questionPageSizes.map((size) => ({ value: String(size), label: String(size) }))} onChange={(value) => setPageSize(Number(value))} />
         </div>
         <div className="flex items-center justify-between gap-3 sm:justify-end sm:pb-1">
           <p className="text-sm font-semibold text-[#6b7280]">
@@ -511,21 +497,5 @@ function SetSource({ locale, pending, onAdd }: { locale: "vi" | "en"; pending: b
         </div>
       ) : null}
     </div>
-  )
-}
-
-function MiniSelect({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] font-semibold text-[#8b938c]">{label}</span>
-      <Select value={value} items={options} onValueChange={(next) => { if (next) onChange(next) }}>
-        <SelectTrigger className="w-full normal-case tracking-normal" style={{ height: 40, borderColor: "#e8e8e8", textTransform: "none", fontWeight: 700 }}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </label>
   )
 }

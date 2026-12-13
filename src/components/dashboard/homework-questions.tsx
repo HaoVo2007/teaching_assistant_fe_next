@@ -1,6 +1,8 @@
 import { ArrowRight, Check } from "lucide-react"
+import { OrderingAnswer } from "@/components/dashboard/ordering-fields"
 import type { Question } from "@/lib/api/question"
 import { questionBankCopy, type QuestionBankCopy } from "@/lib/i18n/question-bank-copy"
+import { orderAnswerText } from "@/lib/ordering"
 
 const optionLetters = ["A", "B", "C", "D", "E", "F", "G", "H"]
 const homeworkImageCount = 4
@@ -14,6 +16,9 @@ export function homeworkImage(id: string) {
 }
 
 export function QuestionAnswer({ item, bank }: { item: Question; bank: QuestionBankCopy }) {
+  if (item.type === "ordering") {
+    return <OrderingAnswer items={item.content.items} order={item.answer.correct_order} label={bank.orderingCorrect} />
+  }
   if (item.type === "multiple_choice") {
     const options = item.content.options ?? []
     const columns = options.length === 4 || options.length === 2
@@ -76,6 +81,7 @@ export function QuestionAnswer({ item, bank }: { item: Question; bank: QuestionB
 }
 
 export function answerText(item: Question, bank: QuestionBankCopy) {
+  if (item.type === "ordering") return orderAnswerText(item.content.items, item.answer?.correct_order)
   if (item.type === "multiple_choice") {
     const options = item.content.options ?? []
     const index = item.answer.correct_index ?? 0

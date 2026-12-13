@@ -1,7 +1,7 @@
 "use client"
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Eye, MoreVertical, Pencil, Plus, Search, Trash2 } from "lucide-react"
+import { BarChart3, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Download, Eye, MoreVertical, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -220,6 +220,8 @@ function HomeworkCard({ item, className, onDelete, onDownload }: { item: Homewor
   const copy = homeworkCopy[locale]
   const router = useRouter()
   const due = item.due_date ? copy.due.replace("{date}", formatDay(item.due_date, locale)) : copy.noDue
+  const questionCount = item.stats?.question_count ?? item.questions.length
+  const dueState = item.stats?.due_state
   return (
     <li className="flex flex-col gap-4 rounded-[24px] border border-[#eef3ee] bg-white p-4 shadow-[0_8px_24px_rgba(40,80,40,0.04)] lg:flex-row lg:items-center">
       <Image src={homeworkImage(item.id)} alt="" width={80} height={80} className="size-20 shrink-0 rounded-2xl object-contain" />
@@ -229,46 +231,74 @@ function HomeworkCard({ item, className, onDelete, onDownload }: { item: Homewor
             {item.is_public ? copy.publicWork : className || copy.classWork}
           </span>
           <span className="inline-flex h-6 items-center rounded-full bg-[#f3e8ff] px-2.5 text-xs font-bold text-[#7c4dbe]">
-            {copy.questions.replace("{count}", String(item.questions.length))}
+            {copy.questions.replace("{count}", String(questionCount))}
           </span>
+          {dueState === "open" ? (
+            <span className="inline-flex h-6 items-center rounded-full bg-[#e7f6e4] px-2.5 text-xs font-bold text-[#3d8f2e]">{copy.dueOpen}</span>
+          ) : dueState === "closed" ? (
+            <span className="inline-flex h-6 items-center rounded-full bg-[#ffe8e8] px-2.5 text-xs font-bold text-[#d64545]">{copy.dueClosed}</span>
+          ) : null}
         </div>
         <p className="mt-2 text-lg font-extrabold text-[#1c1c1c]">{item.title}</p>
         {item.description ? <p className="mt-1 line-clamp-2 text-sm font-medium text-[#6b7280]">{item.description}</p> : null}
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-2">
-        <div className="flex items-center gap-1">
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4b5563]">
-            <CalendarDays className="size-4" />
-            {due}
-          </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={copy.actions} />}>
-              <MoreVertical />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" style={{ minWidth: "13.5rem" }}>
-              <DropdownMenuItem onClick={() => router.push(`/dashboard/homeworks/${item.id}/edit`)} style={{ paddingBlock: 8, paddingInline: 10 }}>
-                <Pencil />
-                {copy.edit}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onDownload} style={{ paddingBlock: 8, paddingInline: 10 }}>
-                <Download />
-                {copy.download}
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={onDelete} style={{ paddingBlock: 8, paddingInline: 10 }}>
-                <Trash2 />
-                {copy.delete}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+      <div className="flex shrink-0 items-center gap-3 self-start lg:self-center">
+        <div className="flex h-[4.5rem] w-[13.75rem] items-center gap-3 rounded-[20px] bg-[#e9f8e8] px-4">
+          <BarChart3 className="size-5 shrink-0 text-[#2f9d32]" />
+          <div className="w-[4.25rem]">
+            <div className="text-[28px] leading-none font-extrabold text-[#22a34a] tabular-nums">{item.stats ? formatScore(item.stats.average_score) : "—"}</div>
+            <div className="mt-1 text-xs font-semibold text-[#7d8a78]">{copy.averageShort}</div>
+          </div>
+          <span className="h-9 w-px shrink-0 bg-[#d5e8d2]" />
+          <div className="w-[3.25rem]">
+            <div className="text-[28px] leading-none font-extrabold text-[#1c1c1c] tabular-nums">{item.stats ? item.stats.submitted_count : "—"}</div>
+            <div className="mt-1 text-xs font-semibold text-[#7d8a78]">{copy.submittedShort}</div>
+          </div>
         </div>
-        <Link href={`/dashboard/homeworks/${item.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          <Eye />
-          {copy.view}
-          <ChevronRight />
-        </Link>
+        <div className="flex w-[12rem] flex-col items-end gap-2">
+          <div className="flex items-center gap-1">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-[#4b5563]">
+              <CalendarDays className="size-4" />
+              {due}
+            </span>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={copy.actions} />}>
+                <MoreVertical />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" style={{ minWidth: "13.5rem" }}>
+                <DropdownMenuItem onClick={() => router.push(`/dashboard/homeworks/${item.id}/submissions`)} style={{ paddingBlock: 8, paddingInline: 10 }}>
+                  <ClipboardList />
+                  {copy.viewSubmissions}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push(`/dashboard/homeworks/${item.id}/edit`)} style={{ paddingBlock: 8, paddingInline: 10 }}>
+                  <Pencil />
+                  {copy.edit}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onDownload} style={{ paddingBlock: 8, paddingInline: 10 }}>
+                  <Download />
+                  {copy.download}
+                </DropdownMenuItem>
+                <DropdownMenuItem variant="destructive" onClick={onDelete} style={{ paddingBlock: 8, paddingInline: 10 }}>
+                  <Trash2 />
+                  {copy.delete}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <Link href={`/dashboard/homeworks/${item.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Eye />
+            {copy.view}
+            <ChevronRight />
+          </Link>
+        </div>
       </div>
     </li>
   )
+}
+
+function formatScore(value: number) {
+  if (!Number.isFinite(value)) return "—"
+  return `${Math.round(value <= 1 ? value * 100 : value)}%`
 }
 
 function formatDay(value: string, locale: "vi" | "en") {

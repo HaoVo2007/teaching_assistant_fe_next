@@ -62,6 +62,17 @@ export const questionBankCopy = {
     multipleChoice: "Trắc nghiệm",
     trueFalse: "Đúng/Sai",
     matching: "Nối",
+    ordering: "Sắp xếp",
+    editLeadOrdering: "Nhập các mục theo thứ tự hiển thị và thiết lập thứ tự đúng riêng.",
+    orderingItems: "Thứ tự hiển thị",
+    orderingCorrect: "Thứ tự đúng",
+    orderingItem: "Mục {number}",
+    orderingAdd: "Thêm mục",
+    orderingRemove: "Xóa mục {number}",
+    orderingMoveUp: "Đưa mục {number} lên",
+    orderingMoveDown: "Đưa mục {number} xuống",
+    orderingPick: "Chọn các mục theo thứ tự đúng. Bấm lại một mục để bỏ chọn.",
+    orderingPaperHint: "Điền các số từ 1 đến {count} vào ô trống.",
     subject: "Môn học",
     allSubjects: "Tất cả môn",
     grade: "Khối lớp",
@@ -210,6 +221,17 @@ export const questionBankCopy = {
     multipleChoice: "Multiple choice",
     trueFalse: "True / False",
     matching: "Matching",
+    ordering: "Ordering",
+    editLeadOrdering: "Enter the items in display order and set the correct order separately.",
+    orderingItems: "Display order",
+    orderingCorrect: "Correct order",
+    orderingItem: "Item {number}",
+    orderingAdd: "Add item",
+    orderingRemove: "Remove item {number}",
+    orderingMoveUp: "Move item {number} up",
+    orderingMoveDown: "Move item {number} down",
+    orderingPick: "Select the items in the correct order. Select an item again to remove it.",
+    orderingPaperHint: "Write the numbers from 1 to {count} in the boxes.",
     subject: "Subject",
     allSubjects: "All subjects",
     grade: "Grade",
@@ -336,7 +358,7 @@ export type QuestionBankCopy = (typeof questionBankCopy)["vi"] | (typeof questio
 export function questionTypeLabel(copy: QuestionBankCopy, type: QuestionType) {
   if (type === "multiple_choice") return copy.multipleChoice
   if (type === "true_false") return copy.trueFalse
-  return copy.matching
+  return copy[type]
 }
 
 export function difficultyLabel(copy: QuestionBankCopy, difficulty: DifficultyCode) {

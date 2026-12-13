@@ -1,0 +1,21 @@
+.game { background: linear-gradient(#64579b,#34385d); }
+.game > header h1 { font-size: clamp(1.05rem, 2.4vw, 1.8rem); }
+.stage {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #313451;
+}
+.stage canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.status, .result { position: absolute; }
+.status { top: 4%; left: 50%; transform: translateX(-50%); width: max-content; }
+.status { display:grid; justify-items:center; gap:.25rem; padding:.5rem 1rem; max-width:94%; border:2px solid #bde6d0; border-radius:1rem; background:#272044ed; color:#fff4ce; text-align:center; }
+.status b { color:#a4ffcf; font-size:clamp(1.1rem,2vw,1.65rem); }
+.meters { display:flex; gap:.8rem; font-size:.85rem; font-weight:800; }
+.meters progress { display:block; width:100%; height:.8rem; accent-color:#b693ff; }
+.meters label:last-child progress { accent-color:#66dc9d; }
+.result { inset:0; display:grid; place-items:center; padding:1.6rem .7rem .5rem; background:#28214544; }
+.list { max-height:23vh; overflow:auto; width:100%; color:#154582; font-size:1.25rem; font-weight:800; }
+@media(max-width:640px){ .status { top:.3rem; } }

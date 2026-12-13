@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { matchAnswerText } from "@/components/dashboard/matching-fields"
+import { OrderingAnswer } from "@/components/dashboard/ordering-fields"
 import { useQuery } from "@tanstack/react-query"
 import {
   difficultyLabel,
@@ -24,6 +24,7 @@ import { useLanguage } from "@/lib/i18n/language"
 import { getToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import { getQuestionSummary, type QuestionSummary } from "@/lib/api/question"
+import { orderAnswerText } from "@/lib/ordering"
 
 const optionLetters = ["A", "B", "C", "D", "E", "F", "G", "H"]
 
@@ -49,11 +50,9 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
     ? ""
     : question.type === "multiple_choice"
       ? `${correctLetter}: ${options[question.answer.correct_index ?? 0] ?? ""}`
-      : question.type === "matching"
-        ? matchAnswerText(question.content.left_items, question.content.right_items, question.answer.pairs)
-        : question.answer.correct_bool
-          ? copy.trueLabel
-          : copy.falseLabel
+      : question.answer.correct_bool
+        ? copy.trueLabel
+        : copy.falseLabel
   const rate = stats ? percentOf(stats.correct_rate) : null
 
   return (
@@ -111,6 +110,8 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
               ) : null}
               {question.type === "matching" ? (
                 <MatchingDetail question={question} />
+              ) : question.type === "ordering" ? (
+                <OrderingAnswer items={question.content.items} order={question.answer.correct_order} label={copy.orderingCorrect} />
               ) : (
                 <p className="mt-4 text-sm font-bold text-[#2f9d32]">{copy.correctLine.replace("{answer}", correctText)}</p>
               )}
@@ -244,38 +245,29 @@ function AnswerChart({
   if (!summary) {
     return <p className="mt-8 mb-6 text-center text-sm font-bold text-[#8b938c]">{emptyLabel}</p>
   }
-  if (summary.question.type === "matching") {
-    const leftText = new Map((summary.question.content.left_items ?? []).map((item) => [item.id, item.text]))
-    const rightText = new Map((summary.question.content.right_items ?? []).map((item) => [item.id, item.text]))
-    const pairs = summary.question.answer.pairs ?? []
-    const used = new Set(pairs.map((pair) => pair.right_id))
-    return (
-      <ul className="mt-5 flex flex-col gap-2">
-        {pairs.map((pair) => (
-          <li key={pair.left_id} className="rounded-2xl bg-[#f3fbf4] px-3 py-2 text-sm font-bold text-[#2f9d32]">
-            {leftText.get(pair.left_id)} → {rightText.get(pair.right_id)}
-          </li>
-        ))}
-        {(summary.question.content.right_items ?? []).filter((item) => !used.has(item.id)).map((item) => (
-          <li key={item.id} className="rounded-2xl bg-[#fff4d6] px-3 py-2 text-sm font-semibold text-[#b7791f]">{item.text}</li>
-        ))}
-      </ul>
-    )
-  }
   const rows = summary.question.type === "true_false"
     ? [
         { key: "true", label: trueLabel, count: summary.stats.true_false_count.true_count, correct: summary.question.answer.correct_bool === true },
         { key: "false", label: falseLabel, count: summary.stats.true_false_count.false_count, correct: summary.question.answer.correct_bool === false },
       ]
-    : (summary.question.content.options ?? []).map((option, index) => {
-        const found = summary.stats.option_counts.find((item) => item.index === index)
-        return {
-          key: String(index),
-          label: `${optionLetters[index] ?? index + 1}. ${option}`,
-          count: found?.count ?? 0,
-          correct: found?.correct ?? index === summary.question.answer.correct_index,
-        }
-      })
+    : summary.question.type === "matching"
+      ? matchingChartRows(summary)
+      : summary.question.type === "ordering"
+        ? (summary.stats.ordering_counts ?? []).map((entry) => ({
+            key: JSON.stringify(entry.order),
+            label: orderAnswerText(summary.question.content.items, entry.order),
+            count: entry.count,
+            correct: entry.correct,
+          }))
+        : (summary.question.content.options ?? []).map((option, index) => {
+            const found = summary.stats.option_counts.find((item) => item.index === index)
+            return {
+              key: String(index),
+              label: `${optionLetters[index] ?? index + 1}. ${option}`,
+              count: found?.count ?? 0,
+              correct: found?.correct ?? index === summary.question.answer.correct_index,
+            }
+          })
   if (rows.length === 0) {
     return <p className="mt-8 mb-6 text-center text-sm font-bold text-[#8b938c]">{emptyLabel}</p>
   }
@@ -286,7 +278,7 @@ function AnswerChart({
       {total === 0 ? <p className="text-sm font-bold text-[#8b938c]">{emptyLabel}</p> : null}
       {rows.map((row) => (
         <div key={row.key} className="grid items-center gap-3 sm:grid-cols-[minmax(0,16rem)_1fr_auto]">
-          <span className="truncate text-sm font-bold text-[#2c2c2c]">{row.label}</span>
+          <span className={summary.question.type === "ordering" ? "wrap-break-word text-sm font-bold text-[#2c2c2c]" : "truncate text-sm font-bold text-[#2c2c2c]"}>{row.label}</span>
           <span className="h-3 overflow-hidden rounded-full bg-[#f3f5f7]">
             <span
               className="block h-full rounded-full"
@@ -298,6 +290,27 @@ function AnswerChart({
       ))}
     </div>
   )
+}
+
+function matchingChartRows(summary: QuestionSummary) {
+  const leftItems = summary.question.content.left_items ?? []
+  const rightItems = summary.question.content.right_items ?? []
+  const leftText = new Map(leftItems.map((item) => [item.id, item.text]))
+  const rightText = new Map(rightItems.map((item) => [item.id, item.text]))
+  const leftOrder = new Map(leftItems.map((item, index) => [item.id, index]))
+  const rightOrder = new Map(rightItems.map((item, index) => [item.id, index]))
+  return [...(summary.stats.pair_counts ?? [])]
+    .sort((a, b) => {
+      const leftDiff = (leftOrder.get(a.left_id) ?? 0) - (leftOrder.get(b.left_id) ?? 0)
+      if (leftDiff !== 0) return leftDiff
+      return (rightOrder.get(a.right_id) ?? 0) - (rightOrder.get(b.right_id) ?? 0)
+    })
+    .map((pair) => ({
+      key: `${pair.left_id}-${pair.right_id}`,
+      label: `${leftText.get(pair.left_id) ?? pair.left_id} → ${rightText.get(pair.right_id) ?? pair.right_id}`,
+      count: pair.count,
+      correct: pair.correct,
+    }))
 }
 
 function UsageList({

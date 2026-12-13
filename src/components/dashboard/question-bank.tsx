@@ -15,17 +15,16 @@ import {
   MoreVertical,
   Pencil,
   Plus,
-  Search,
   Sparkles,
   Trash2,
   Upload,
-  X,
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { QuestionAi } from "@/components/dashboard/question-ai"
+import { QuestionFilterSearch, QuestionFilterSelect, QuestionFilterSummary } from "@/components/dashboard/question-filters"
 import { QuestionEditor } from "@/components/dashboard/question-editor"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -42,13 +41,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { getToken } from "@/lib/api/auth"
@@ -83,6 +75,7 @@ import {
   type QuestionBankCopy,
 } from "@/lib/i18n/question-bank-copy"
 import { matchAnswerText } from "@/components/dashboard/matching-fields"
+import { orderAnswerText } from "@/lib/ordering"
 import { useLanguage } from "@/lib/i18n/language"
 
 const pageSizes = [10, 20, 50]
@@ -280,7 +273,7 @@ export function QuestionBank() {
     subject !== "all" ? { key: "subject", label: copy.subject, value: copy.subjects[subject] } : null,
     grade !== "all" ? { key: "grade", label: copy.grade, value: gradeLabel(copy, grade) } : null,
     difficulty !== "all" ? { key: "difficulty", label: copy.difficulty, value: difficultyLabel(copy, difficulty) } : null,
-  ].filter((item) => item !== null)
+  ]
 
   function clearFilters() {
     setName("")
@@ -373,90 +366,64 @@ export function QuestionBank() {
 
       <section className="rounded-[28px] border border-[#eef3ee] bg-white p-5 shadow-[0_10px_30px_rgba(40,80,40,0.04)]">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#b0b7b0]" />
-            <input
-              id="question-name"
-              value={name}
-              placeholder={copy.searchPlaceholder}
-              aria-label={copy.search}
-              onChange={(event) => setName(event.target.value)}
-              className="h-12 w-full rounded-2xl bg-[#f5f6f7] pr-4 pl-11 text-[15px] font-medium text-[#2c2c2c] outline-none placeholder:font-medium placeholder:text-[#b0b7b0]"
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold whitespace-nowrap text-[#8b938c]">{copy.sort}</span>
-            <FilterSelect
-              value={sortBy}
-              onChange={(value) => setSortBy(value as CreatedAtSort)}
-              options={[
-                { value: "desc_created_at", label: copy.newest },
-                { value: "asc_created_at", label: copy.oldest },
-              ]}
-            />
-          </div>
+          <QuestionFilterSearch
+            id="question-name"
+            className="flex-1"
+            value={name}
+            placeholder={copy.searchPlaceholder}
+            aria-label={copy.search}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <QuestionFilterSelect
+            inline
+            label={copy.sort}
+            value={sortBy}
+            onChange={setSortBy}
+            options={[
+              { value: "desc_created_at", label: copy.newest },
+              { value: "asc_created_at", label: copy.oldest },
+            ]}
+          />
         </div>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <FilterField label={copy.type}>
-            <FilterSelect
-              value={type}
-              onChange={(value) => setType(value as QuestionType | "all")}
-              options={[
-                { value: "all", label: copy.allTypes },
-                ...questionTypes.map((item) => ({ value: item, label: questionTypeLabel(copy, item) })),
-              ]}
-            />
-          </FilterField>
-          <FilterField label={copy.subject}>
-            <FilterSelect
-              value={subject}
-              onChange={(value) => setSubject(value as SubjectCode | "all")}
-              options={[
-                { value: "all", label: copy.allSubjects },
-                ...subjectCodes.map((item) => ({ value: item, label: copy.subjects[item] })),
-              ]}
-            />
-          </FilterField>
-          <FilterField label={copy.grade}>
-            <FilterSelect
-              value={grade}
-              onChange={(value) => setGrade(value as GradeCode | "all")}
-              options={[
-                { value: "all", label: copy.allGrades },
-                ...gradeCodes.map((item) => ({ value: item, label: gradeLabel(copy, item) })),
-              ]}
-            />
-          </FilterField>
-          <FilterField label={copy.difficulty}>
-            <FilterSelect
-              value={difficulty}
-              onChange={(value) => setDifficulty(value as DifficultyCode | "all")}
-              options={[
-                { value: "all", label: copy.allDifficulties },
-                ...difficultyCodes.map((item) => ({ value: item, label: difficultyLabel(copy, item) })),
-              ]}
-            />
-          </FilterField>
+          <QuestionFilterSelect
+            label={copy.type}
+            value={type}
+            onChange={(value) => setType(value)}
+            options={[
+              { value: "all", label: copy.allTypes },
+              ...questionTypes.map((item) => ({ value: item, label: questionTypeLabel(copy, item) })),
+            ]}
+          />
+          <QuestionFilterSelect
+            label={copy.subject}
+            value={subject}
+            onChange={(value) => setSubject(value)}
+            options={[
+              { value: "all", label: copy.allSubjects },
+              ...subjectCodes.map((item) => ({ value: item, label: copy.subjects[item] })),
+            ]}
+          />
+          <QuestionFilterSelect
+            label={copy.grade}
+            value={grade}
+            onChange={(value) => setGrade(value)}
+            options={[
+              { value: "all", label: copy.allGrades },
+              ...gradeCodes.map((item) => ({ value: item, label: gradeLabel(copy, item) })),
+            ]}
+          />
+          <QuestionFilterSelect
+            label={copy.difficulty}
+            value={difficulty}
+            onChange={(value) => setDifficulty(value)}
+            options={[
+              { value: "all", label: copy.allDifficulties },
+              ...difficultyCodes.map((item) => ({ value: item, label: difficultyLabel(copy, item) })),
+            ]}
+          />
         </div>
-        {activeFilters.length > 0 ? (
-          <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#6b7280]">
-            {activeFilters.map((item, index) => (
-              <span key={item.key}>
-                {index > 0 ? <span className="mr-2 text-[#d0d5d0]">·</span> : null}
-                <span className="text-[#7d8a78]">{item.label}: </span>
-                <span className="font-bold text-[#1c1c1c]">{item.value}</span>
-              </span>
-            ))}
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex h-6 items-center gap-1 rounded-full bg-[#ffe8e8] px-2.5 text-xs font-bold text-[#d64545]"
-            >
-              <X className="size-3.5" />
-              {copy.clear}
-            </button>
-          </p>
-        ) : null}
+        <QuestionFilterSummary className="mt-4" filters={activeFilters} clear={{ label: copy.clear, onClick: clearFilters }} />
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -491,14 +458,13 @@ export function QuestionBank() {
             </span>
           ) : null}
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold text-[#8b938c] whitespace-nowrap ">{copy.pageSize}</span>
-          <FilterSelect
-            value={String(pageSize)}
-            onChange={(value) => setPageSize(Number(value))}
-            options={pageSizes.map((size) => ({ value: String(size), label: String(size) }))}
-          />
-        </div>
+        <QuestionFilterSelect
+          inline
+          label={copy.pageSize}
+          value={String(pageSize)}
+          onChange={(value) => setPageSize(Number(value))}
+          options={pageSizes.map((size) => ({ value: String(size), label: String(size) }))}
+        />
       </div>
 
       {removeOne.isError ? (
@@ -751,9 +717,11 @@ function QuestionCard({
     ? `${correctLetter} – ${options[item.answer.correct_index ?? 0] ?? ""}`
     : item.type === "matching"
       ? matchAnswerText(item.content.left_items, item.content.right_items, item.answer.pairs)
-      : item.answer.correct_bool
-        ? copy.trueLabel
-        : copy.falseLabel
+      : item.type === "ordering"
+        ? orderAnswerText(item.content.items, item.answer.correct_order)
+        : item.answer.correct_bool
+          ? copy.trueLabel
+          : copy.falseLabel
   const difficultyClass = item.difficulty === "hard"
     ? "bg-[#ffe8e8] text-[#d64545]"
     : item.difficulty === "medium"
@@ -891,49 +859,5 @@ function PageNumbers({
         <ChevronRight />
       </Button>
     </div>
-  )
-}
-
-function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] font-semibold text-[#8b938c]">{label}</span>
-      {children}
-    </div>
-  )
-}
-
-function FilterSelect({
-  value,
-  options,
-  onChange,
-}: {
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (value: string) => void
-}) {
-  return (
-    <Select
-      value={value}
-      items={options}
-      onValueChange={(next) => {
-        if (next) onChange(next)
-      }}
-    >
-      <SelectTrigger
-        size="sm"
-        className="w-full normal-case tracking-normal shadow-none"
-        style={{ height: 40, borderColor: "#e8e8e8", background: "#fff", textTransform: "none", fontWeight: 700 }}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }

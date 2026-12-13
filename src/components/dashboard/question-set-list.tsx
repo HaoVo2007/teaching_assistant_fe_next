@@ -1,16 +1,16 @@
 "use client"
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarDays, ChevronLeft, ChevronRight, Eye, MoreVertical, Pencil, Plus, Search, Trash2, X } from "lucide-react"
+import { CalendarDays, ChevronLeft, ChevronRight, Eye, MoreVertical, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { QuestionFilterSelect, QuestionFilterSummary } from "@/components/dashboard/question-filters"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { getToken } from "@/lib/api/auth"
@@ -99,10 +99,16 @@ export function QuestionSetList() {
             <p className="mt-2 text-sm font-medium text-[#8b938c]">{copy.lead}</p>
           </div>
         </div>
-        <Link href="/dashboard/question-sets/new" className={buttonVariants()}>
-          <Plus />
-          {copy.create}
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/dashboard/question-sets/ai" className={buttonVariants({ variant: "secondary" })}>
+            <Sparkles />
+            {copy.createWithAi}
+          </Link>
+          <Link href="/dashboard/question-sets/new" className={buttonVariants()}>
+            <Plus />
+            {copy.create}
+          </Link>
+        </div>
       </header>
 
       <section className="rounded-[28px] border border-[#eef3ee] bg-white p-5 shadow-[0_10px_30px_rgba(40,80,40,0.04)]">
@@ -117,40 +123,22 @@ export function QuestionSetList() {
               className="h-12 w-full rounded-2xl bg-[#f5f6f7] pr-4 pl-11 text-[15px] font-medium text-[#2c2c2c] outline-none placeholder:font-medium placeholder:text-[#b0b7b0]"
             />
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold whitespace-nowrap text-[#8b938c]">{copy.sort}</span>
-            <Select
-              value={sortBy}
-              items={[
-                { value: "desc_created_at", label: copy.newest },
-                { value: "asc_created_at", label: copy.oldest },
-              ]}
-              onValueChange={(next) => {
-                if (next === "desc_created_at" || next === "asc_created_at") setSortBy(next)
-              }}
-            >
-              <SelectTrigger size="sm" className="w-36 normal-case tracking-normal shadow-none" style={{ height: 40, borderColor: "#e8e8e8", background: "#fff", textTransform: "none", fontWeight: 700 }}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="desc_created_at">{copy.newest}</SelectItem>
-                <SelectItem value="asc_created_at">{copy.oldest}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <QuestionFilterSelect
+            inline
+            label={copy.sort}
+            value={sortBy}
+            onChange={setSortBy}
+            options={[
+              { value: "desc_created_at", label: copy.newest },
+              { value: "asc_created_at", label: copy.oldest },
+            ]}
+          />
         </div>
-        {trimmed ? (
-          <p className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#6b7280]">
-            <span>
-              <span className="text-[#7d8a78]">{copy.search}: </span>
-              <span className="font-bold text-[#1c1c1c]">{trimmed}</span>
-            </span>
-            <button type="button" onClick={() => setTitle("")} className="inline-flex h-6 items-center gap-1 rounded-full bg-[#ffe8e8] px-2.5 text-xs font-bold text-[#d64545]">
-              <X className="size-3.5" />
-              {copy.clear}
-            </button>
-          </p>
-        ) : null}
+        <QuestionFilterSummary
+          className="mt-4"
+          filters={[trimmed ? { key: "title", label: copy.search, value: trimmed } : null]}
+          clear={{ label: copy.clear, onClick: () => setTitle("") }}
+        />
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -162,19 +150,13 @@ export function QuestionSetList() {
             <span className="inline-flex h-7 items-center rounded-full bg-[#e7f8df] px-3 text-[13px] font-bold text-[#2f9d32]">{pageText}</span>
           ) : null}
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold whitespace-nowrap text-[#8b938c]">{copy.pageSize}</span>
-          <Select value={String(pageSize)} items={pageSizes.map((size) => ({ value: String(size), label: String(size) }))} onValueChange={(next) => { if (next) setPageSize(Number(next)) }}>
-            <SelectTrigger size="sm" className="w-24 normal-case tracking-normal shadow-none" style={{ height: 40, borderColor: "#e8e8e8", background: "#fff", textTransform: "none", fontWeight: 700 }}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {pageSizes.map((size) => (
-                <SelectItem key={size} value={String(size)}>{size}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <QuestionFilterSelect
+          inline
+          label={copy.pageSize}
+          value={String(pageSize)}
+          onChange={(value) => setPageSize(Number(value))}
+          options={pageSizes.map((size) => ({ value: String(size), label: String(size) }))}
+        />
       </div>
 
       {sets.isError ? (

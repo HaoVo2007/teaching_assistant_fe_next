@@ -31,7 +31,7 @@ const items = [
   { href: "/dashboard/question-sets", key: "questionSets", icon: BookOpen },
   { href: "/dashboard/homeworks", key: "homework", icon: FileText },
   { href: "/dashboard/classes", key: "classes", icon: School },
-  { href: "", key: "games", icon: Gamepad2 },
+  { href: "/dashboard/games", key: "games", icon: Gamepad2 },
   { href: "", key: "stats", icon: BarChart3 },
   { href: "", key: "settings", icon: Settings },
 ] as const
@@ -71,7 +71,9 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               ? pathname.startsWith("/dashboard/question-sets")
               : item.href === "/dashboard/homeworks"
                 ? pathname.startsWith("/dashboard/homeworks")
-                : item.key === "home" && pathname === "/dashboard"
+                : item.key === "games"
+                  ? pathname.startsWith("/dashboard/games") || pathname.startsWith("/dashboard/rooms")
+                  : item.key === "home" && pathname === "/dashboard"
         const Icon = item.icon
         const className = cn(
           "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-bold",
@@ -138,10 +140,12 @@ function Crumb() {
   const questionDetail = /^\/dashboard\/questions\/[^/]+$/.test(pathname)
   const classDetail = /^\/dashboard\/classes\/[^/]+$/.test(pathname)
   const setCreate = pathname === "/dashboard/question-sets/new"
-  const setEdit = /^\/dashboard\/question-sets\/[^/]+$/.test(pathname)
+  const setAi = pathname === "/dashboard/question-sets/ai"
+  const setEdit = /^\/dashboard\/question-sets\/[^/]+$/.test(pathname) && !setCreate && !setAi
   const homeworkCreate = pathname === "/dashboard/homeworks/new"
   const homeworkPaper = /^\/dashboard\/homeworks\/[^/]+$/.test(pathname)
   const homeworkEditPage = /^\/dashboard\/homeworks\/[^/]+\/edit$/.test(pathname)
+  const homeworkSubmissions = /^\/dashboard\/homeworks\/[^/]+\/submissions$/.test(pathname)
   const current = pathname.startsWith("/dashboard/questions")
     ? t.nav.questions
     : pathname.startsWith("/dashboard/classes")
@@ -150,7 +154,7 @@ function Crumb() {
         ? t.nav.questionSets
         : pathname.startsWith("/dashboard/homeworks")
           ? t.nav.homework
-          : pathname.startsWith("/dashboard/rooms")
+          : pathname.startsWith("/dashboard/games") || pathname.startsWith("/dashboard/rooms")
             ? t.nav.games
             : t.nav.home
 
@@ -164,9 +168,9 @@ function Crumb() {
         <Link href="/dashboard/questions" className="text-[#9aa39a]">{t.nav.questions}</Link>
       ) : classDetail ? (
         <Link href="/dashboard/classes" className="text-[#9aa39a]">{t.nav.classes}</Link>
-      ) : setCreate || setEdit ? (
+      ) : setCreate || setAi || setEdit ? (
         <Link href="/dashboard/question-sets" className="text-[#9aa39a]">{t.nav.questionSets}</Link>
-      ) : homeworkCreate || homeworkPaper || homeworkEditPage ? (
+      ) : homeworkCreate || homeworkPaper || homeworkEditPage || homeworkSubmissions ? (
         <Link href="/dashboard/homeworks" className="text-[#9aa39a]">{t.nav.homework}</Link>
       ) : (
         <span className="text-[#6b7280]">{current}</span>
@@ -183,16 +187,16 @@ function Crumb() {
           <span className="text-[#6b7280]">{t.nav.classDetail}</span>
         </>
       ) : null}
-      {setCreate || setEdit ? (
+      {setCreate || setAi || setEdit ? (
         <>
           <span>/</span>
-          <span className="text-[#6b7280]">{setCreate ? t.nav.questionSetCreate : t.nav.questionSetEdit}</span>
+          <span className="text-[#6b7280]">{setCreate ? t.nav.questionSetCreate : setAi ? t.nav.questionSetCreateAi : t.nav.questionSetEdit}</span>
         </>
       ) : null}
-      {homeworkCreate || homeworkPaper || homeworkEditPage ? (
+      {homeworkCreate || homeworkPaper || homeworkEditPage || homeworkSubmissions ? (
         <>
           <span>/</span>
-          <span className="text-[#6b7280]">{homeworkCreate ? t.nav.homeworkCreate : homeworkEditPage ? t.nav.homeworkEdit : t.nav.homeworkDetail}</span>
+          <span className="text-[#6b7280]">{homeworkCreate ? t.nav.homeworkCreate : homeworkEditPage ? t.nav.homeworkEdit : homeworkSubmissions ? t.nav.homeworkSubmissions : t.nav.homeworkDetail}</span>
         </>
       ) : null}
     </nav>
@@ -201,7 +205,10 @@ function Crumb() {
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage()
+  const pathname = usePathname()
   const [open, setOpen] = useState(false)
+
+  if (pathname === "/dashboard/games/lucky-fishing" || pathname === "/dashboard/games/lucky-marble-race" || pathname === "/dashboard/games/lucky-duck-race" || pathname === "/dashboard/games/lucky-ufo" || pathname === "/dashboard/games/dino-chase") return children
 
   return (
     <div className="flex min-h-svh bg-[#f3faf4]">

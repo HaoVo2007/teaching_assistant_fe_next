@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { QuestionAnswer } from "@/components/dashboard/homework-questions"
+import { OrderingFields } from "@/components/dashboard/ordering-fields"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -19,6 +20,7 @@ import { translateError } from "@/lib/i18n/dictionaries"
 import { homeworkCopy } from "@/lib/i18n/homework-copy"
 import { useLanguage } from "@/lib/i18n/language"
 import { questionBankCopy, questionTypeLabel, type QuestionBankCopy } from "@/lib/i18n/question-bank-copy"
+import { orderingError } from "@/lib/ordering"
 
 const letters = ["A", "B", "C", "D", "E", "F", "G", "H"]
 const dialogStyle = { maxWidth: "68rem", width: "min(68rem, calc(100vw - 2rem))", maxHeight: "90vh", display: "flex", flexDirection: "column" as const, overflow: "hidden" }
@@ -73,6 +75,11 @@ export function HomeworkDownloadDialog({
     mutationFn: () => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
+      for (const question of questions) {
+        if (question.type !== "ordering") continue
+        const code = orderingError(question.content.items ?? [], question.answer.correct_order ?? [])
+        if (code) throw new ApiRequestError("Invalid ordering question", code)
+      }
       return downloadHomework({
         title: title.trim() || copy.title,
         subject_title: subjectTitle.trim() || copy.title,
@@ -151,7 +158,9 @@ export function HomeworkDownloadDialog({
                           ) : (
                             <>
                               <p className="mt-1 text-sm font-extrabold text-[#1c1c1c]">{question.content.question}</p>
-                              <QuestionAnswer item={question} bank={bank} />
+                              {question.type === "ordering" ? (
+                                <OrderingPrintPreview question={question} bank={bank} includeAnswer={includeAnswer} />
+                              ) : <QuestionAnswer item={question} bank={bank} />}
                             </>
                           )}
                         </div>
@@ -193,6 +202,30 @@ export function HomeworkDownloadDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function OrderingPrintPreview({ question, bank, includeAnswer }: { question: Question; bank: QuestionBankCopy; includeAnswer: boolean }) {
+  const items = question.content.items ?? []
+  const ranks = (question.answer.correct_order ?? []).map((id, index) => [id, index + 1] as const)
+  const rankById = new Map(ranks)
+  return (
+    <div className="mt-2">
+      <p className="text-xs text-muted-foreground">{bank.orderingPaperHint.replace("{count}", String(items.length))}</p>
+      <ul className="mt-2 grid gap-1.5">
+        {items.map((item) => (
+          <li key={item.id} className="flex items-start gap-2 text-sm">
+            <span aria-hidden="true" className="mt-0.5 size-4 shrink-0 rounded-sm border border-foreground" />
+            <span>{item.text}</span>
+          </li>
+        ))}
+      </ul>
+      {includeAnswer ? (
+        <p className="mt-2 text-xs font-bold text-success-foreground">
+          {bank.orderingCorrect}: {items.map((item) => rankById.get(item.id) ?? "—").join(" – ")}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -260,6 +293,17 @@ function QuestionFields({
             )
           })}
         </ul>
+      ) : null}
+      {question.type === "ordering" ? (
+        <OrderingFields
+          orderingItems={question.content.items ?? []}
+          correctOrder={question.answer.correct_order ?? []}
+          onChange={({ orderingItems, correctOrder }) => onChange({
+            ...question,
+            content: { ...question.content, items: orderingItems },
+            answer: { correct_order: correctOrder },
+          })}
+        />
       ) : null}
     </div>
   )

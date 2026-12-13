@@ -1,0 +1,157 @@
+.game {
+  background: radial-gradient(ellipse at 85% 10%, #ffd8a9 0, transparent 32%),
+    radial-gradient(ellipse at 11% 30%, #ffeab5 0, transparent 35%),
+    linear-gradient(155deg, #ffc6a4, #dbbbf9 57%, #90cfee);
+}
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+  margin: .45rem auto 0;
+}
+.game[data-racing] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+  padding: clamp(.3rem, 1vw, .8rem);
+}
+.header { flex: none; align-items: center; }
+.header > button { justify-self: end; }
+.classStatus { min-height: 2.4rem; padding-block: .25rem; }
+@media (min-width: 981px) {
+  .header { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+}
+@media (max-width: 980px) {
+  .header { gap: .35rem; }
+}
+.game[data-racing] > header h1 { font-size: clamp(1.05rem, 2.4vw, 1.8rem); }
+.board {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  border-width: 3px;
+}
+.viewport {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.viewport canvas { width: 100%; height: 100%; border-radius: 0; }
+.marbleViewport {
+  background: radial-gradient(ellipse, #414885, #302b68 70%);
+}
+.marbleViewport canvas {
+  width: min(100cqw, calc(100cqh * 840 / 680));
+  height: min(100cqh, calc(100cqw * 680 / 840));
+}
+.game[data-duck] .viewport canvas { height: min(100cqh, calc(100cqw * 580 / 320)); }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem .8rem;
+}
+.actions:not(:empty) { padding: .45rem .65rem .55rem; }
+.actions > button { min-height: 2.4rem; padding: .35rem .9rem; font-size: .95rem; }
+.resultNav { display: flex; gap: .4rem; pointer-events: auto; }
+.resultNav button {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 1px solid #d9ab62;
+  border-radius: .5rem;
+}
+@media (max-height: 470px) {
+  .actions button { min-height: 2rem; padding-block: .25rem; }
+}
+
+.game[data-presenting] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (min-aspect-ratio: 1/1) {
+  .game[data-presenting][data-racing] { overflow: clip; }
+  .game[data-presenting] .layout { margin-block-start: 0; }
+}
+
+.game[data-duck] {
+  background: radial-gradient(ellipse at 13% 18%, #fff4b7, transparent 38%),
+    linear-gradient(148deg, #ceec9a, #b8e9da 55%, #91dada);
+}
+.game[data-duck] .board { background: #165a67; }
+
+.stage { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.finishSpotlight {
+  position: absolute;
+  z-index: 1;
+  inset: clamp(.9rem, 4vh, 2.5rem) 0 auto;
+  display: grid;
+  justify-items: center;
+  padding-inline: .6rem;
+  pointer-events: none;
+}
+.finishCard { padding: .65rem clamp(.55rem, 2vw, 1.2rem); }
+.finishCard h2 { margin: 0 0 .25rem; }
+.summarySpotlight {
+  inset-block-end: .5rem;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+}
+.summaryCard {
+  width: min(100%, 36rem);
+  max-height: 100%;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  pointer-events: auto;
+}
+.rankingList {
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline: .15rem;
+  text-align: start;
+}
+.rankingList li {
+  display: flex;
+  align-items: baseline;
+  gap: .7rem;
+  padding: .4rem .55rem;
+  border-bottom: 1px solid #edcd95;
+  color: #104b97;
+  font-weight: 850;
+  font-size: clamp(1rem, 2.5vw, 1.45rem);
+  overflow-wrap: anywhere;
+}
+.rankingList strong { flex: none; min-width: 2.4em; color: #844219; }
+@media (prefers-reduced-motion: no-preference) {
+  .finishCard { animation: winner-pop .35s ease-out both; }
+  @keyframes winner-pop {
+    from { opacity: 0; transform: translateY(-.6rem) scale(.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+.setupScene { background: #293071; }
+.game[data-duck] .setupScene { background: #248c8b; }
+.setupScene canvas { object-position: 34% center; }
+.setupScene::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #12264f59, transparent 30%, #12264f38);
+  content: "";
+}

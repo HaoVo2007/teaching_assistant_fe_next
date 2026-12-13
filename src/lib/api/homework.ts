@@ -2,6 +2,15 @@ import { ApiRequestError } from "./errors"
 import { type Question, type QuestionType } from "./question"
 import { type ApiResponse } from "./types"
 
+export type HomeworkDueState = "none" | "open" | "closed"
+
+export type HomeworkStats = {
+  question_count: number
+  submitted_count: number
+  average_score: number
+  due_state: HomeworkDueState | string
+}
+
 export type Homework = {
   id: string
   class_id: string
@@ -10,6 +19,7 @@ export type Homework = {
   description: string | null
   due_date: string
   questions: Question[]
+  stats?: HomeworkStats
   created_at: string
   updated_at: string
 }
@@ -47,7 +57,6 @@ export type HomeworkUpdate = {
   title: string
   description: string
   question_ids: string[]
-  question_set_id: string
   due_date: string
 }
 
@@ -71,6 +80,7 @@ export type PublicAnswer = {
   selected_index?: number
   selected_bool?: boolean
   selected_pairs?: { left_id: string; right_id: string }[]
+  selected_order?: string[]
 }
 
 export type PublicSubmission = {
@@ -79,11 +89,43 @@ export type PublicSubmission = {
   total_score: number
   max_score: number
   student_answers: {
-    question: { id: string }
+    question: Question
+    selected_order?: string[]
     is_correct: boolean
     score: number
     max_score: number
   }[]
+}
+
+export type TeacherHomeworkAnswer = {
+  question: Question
+  selected_index: number | null
+  selected_bool: boolean | null
+  selected_pairs?: { left_id: string; right_id: string }[]
+  selected_order?: string[]
+  is_correct: boolean
+  score: number
+  max_score: number
+}
+
+export type TeacherHomeworkSubmission = {
+  id: string
+  homework: Homework
+  student_id: string
+  student_name: string | null
+  is_submitted: boolean
+  student_answers: TeacherHomeworkAnswer[]
+  total_score: number
+  max_score: number
+  submitted_by: string
+  submitted_at: string
+  created_at: string
+  updated_at: string
+}
+
+export type TeacherHomeworkSubmissionList = {
+  homework_submissions: TeacherHomeworkSubmission[]
+  meta: HomeworkListMeta
 }
 
 async function readResult<T>(response: Response) {
@@ -125,10 +167,10 @@ export async function createHomework(input: HomeworkInput, token: string) {
     method: "POST",
     headers: authHeaders(token),
     body: JSON.stringify({
+      ...(input.is_public ? {} : { class_id: input.class_id }),
+      is_public: input.is_public,
       title: input.title.trim(),
       description: input.description?.trim() ?? "",
-      is_public: input.is_public,
-      ...(input.is_public ? {} : { class_id: input.class_id }),
       question_ids: input.question_ids,
       due_date: input.due_date || null,
     }),
@@ -145,7 +187,6 @@ export async function updateHomework(homeworkId: string, input: HomeworkUpdate, 
       title: input.title,
       description: input.description,
       question_ids: input.question_ids,
-      question_set_id: input.question_set_id,
       due_date: input.due_date,
     }),
   })
@@ -187,6 +228,17 @@ export async function downloadHomework(input: HomeworkDownload, token: string) {
   if (!response.ok) await readResult<null>(response)
   const blob = await response.blob()
   return { blob, filename: docxName(response.headers.get("Content-Disposition")) }
+}
+
+export async function listHomeworkSubmissions(homeworkId: string, pageIndex: number, pageSize: number, token: string) {
+  const params = new URLSearchParams({
+    page_index: String(pageIndex),
+    page_size: String(pageSize),
+  })
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/homework-submissions/homework/${homeworkId}?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  return readResult<TeacherHomeworkSubmissionList>(response)
 }
 
 export async function publicHomework(homeworkId: string) {

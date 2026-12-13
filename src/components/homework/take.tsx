@@ -9,15 +9,16 @@ import { LanguageSwitch } from "@/components/language-switch"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ApiRequestError } from "@/lib/api/errors"
-import { publicHomework, submitPublicHomework, type PublicAnswer } from "@/lib/api/homework"
+import { publicHomework, submitPublicHomework, type PublicAnswer, type PublicSubmission } from "@/lib/api/homework"
 import type { Question } from "@/lib/api/question"
 import { translateError } from "@/lib/i18n/dictionaries"
 import { homeworkCopy } from "@/lib/i18n/homework-copy"
 import { useLanguage } from "@/lib/i18n/language"
 import { gradeLabel, questionBankCopy } from "@/lib/i18n/question-bank-copy"
+import { isFullOrder } from "@/lib/ordering"
 
 type Pair = { left_id: string; right_id: string }
-type Draft = { index?: number; bool?: boolean; pairs: Pair[] }
+type Draft = { index?: number; bool?: boolean; pairs: Pair[]; order?: string[] }
 
 export function TakeHomework({ homeworkId }: { homeworkId: string }) {
   const { locale } = useLanguage()
@@ -31,12 +32,15 @@ export function TakeHomework({ homeworkId }: { homeworkId: string }) {
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<Record<string, Draft>>({})
   const [activeLeft, setActiveLeft] = useState<string | null>(null)
-  const [result, setResult] = useState<Record<string, boolean> | null>(null)
+  const [result, setResult] = useState<Record<string, PublicSubmission["student_answers"][number]> | null>(null)
   const [score, setScore] = useState<{ total: number; max: number } | null>(null)
   const [elapsed, setElapsed] = useState(0)
 
   const questions = homework.data?.questions ?? []
   const current = questions[step]
+  const feedback = current ? result?.[current.id] : undefined
+  const gradedQuestion = feedback?.question ?? current
+  const selectedOrder = feedback?.selected_order ?? (current ? answers[current.id]?.order : undefined) ?? []
   const doneCount = questions.filter((item) => isComplete(item, answers[item.id])).length
   const submitted = Boolean(result)
 
@@ -53,9 +57,9 @@ export function TakeHomework({ homeworkId }: { homeworkId: string }) {
       return submitPublicHomework(homeworkId, name, questions.map((item) => toAnswer(item, answers[item.id])))
     },
     onSuccess: (submission) => {
-      const marks: Record<string, boolean> = {}
+      const marks: NonNullable<typeof result> = {}
       for (const answer of submission.student_answers ?? []) {
-        if (answer.question?.id) marks[answer.question.id] = answer.is_correct
+        if (answer.question?.id) marks[answer.question.id] = answer
       }
       setResult(marks)
       setScore({ total: submission.total_score, max: submission.max_score })
@@ -126,8 +130,8 @@ export function TakeHomework({ homeworkId }: { homeworkId: string }) {
                 </div>
                 <h2 className="mt-4 text-xl font-extrabold text-[#1c1c1c] sm:text-2xl">{current.content.question}</h2>
                 {submitted ? (
-                  <p className={result?.[current.id] ? "mt-2 text-sm font-bold text-[#2f9d32]" : "mt-2 text-sm font-bold text-[#d64545]"}>
-                    {result?.[current.id] ? copy.correct : copy.incorrect}
+                  <p className={feedback?.is_correct ? "mt-2 text-sm font-bold text-[#2f9d32]" : "mt-2 text-sm font-bold text-[#d64545]"}>
+                    {feedback?.is_correct ? copy.correct : copy.incorrect}
                   </p>
                 ) : null}
                 {current.type === "multiple_choice" ? (
@@ -185,13 +189,46 @@ export function TakeHomework({ homeworkId }: { homeworkId: string }) {
                     }}
                   />
                 ) : null}
+                {current.type === "ordering" ? (
+                  <fieldset disabled={submitted || submit.isPending} className="mt-4 grid gap-2">
+                    {!submitted ? <legend className="mb-2 text-sm font-semibold text-muted-foreground">{bank.orderingPick}</legend> : null}
+                    {(current.content.items ?? []).map((item) => {
+                      const position = selectedOrder.indexOf(item.id)
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-pressed={position >= 0}
+                          className={choiceClass(position >= 0 ? "selected" : "idle")}
+                          onClick={() => setAnswers((state) => {
+                            const previous = state[current.id]?.order ?? []
+                            const next = previous.includes(item.id)
+                              ? previous.filter((id) => id !== item.id)
+                              : [...previous, item.id]
+                            return { ...state, [current.id]: { pairs: [], order: next } }
+                          })}
+                        >
+                          <span className="grid size-7 shrink-0 place-items-center rounded-md border border-current text-xs font-bold">
+                            {position >= 0 ? position + 1 : null}
+                          </span>
+                          <span className="min-w-0 flex-1">{item.text}</span>
+                        </button>
+                      )
+                    })}
+                  </fieldset>
+                ) : null}
                 {submitted ? (
                   <div className="mt-4 rounded-2xl bg-[#eefbf3] px-4 py-3">
                     <p className="flex items-center gap-2 text-sm font-extrabold text-[#2f9d32]">
                       <Lightbulb className="size-4" />
                       {copy.solution}
                     </p>
-                    <p className="mt-1 text-sm font-semibold text-[#3f6b45]">{current.explanation?.text || `${copy.correctAnswer}: ${answerText(current, bank)}`}</p>
+                    {current.type === "ordering" ? (
+                      <>
+                        <p className="mt-1 text-sm font-semibold text-[#3f6b45]">{bank.orderingCorrect}: {answerText(gradedQuestion, bank)}</p>
+                        {gradedQuestion.explanation?.text ? <p className="mt-1 text-sm font-semibold text-[#3f6b45]">{gradedQuestion.explanation.text}</p> : null}
+                      </>
+                    ) : <p className="mt-1 text-sm font-semibold text-[#3f6b45]">{current.explanation?.text || `${copy.correctAnswer}: ${answerText(current, bank)}`}</p>}
                   </div>
                 ) : null}
               </>
@@ -331,6 +368,7 @@ function isComplete(question: Question, draft: Draft | undefined) {
   if (!draft) return false
   if (question.type === "multiple_choice") return draft.index !== undefined
   if (question.type === "true_false") return draft.bool !== undefined
+  if (question.type === "ordering") return isFullOrder(question.content.items ?? [], draft.order ?? [])
   const left = question.content.left_items ?? []
   const used = new Set(draft.pairs.map((pair) => pair.left_id))
   return left.length > 0 && left.every((item) => used.has(item.id))
@@ -339,6 +377,7 @@ function isComplete(question: Question, draft: Draft | undefined) {
 function toAnswer(question: Question, draft: Draft | undefined): PublicAnswer {
   if (question.type === "multiple_choice") return { question_id: question.id, selected_index: draft?.index ?? 0 }
   if (question.type === "true_false") return { question_id: question.id, selected_bool: draft?.bool ?? false }
+  if (question.type === "ordering") return { question_id: question.id, selected_order: draft?.order ?? [] }
   return { question_id: question.id, selected_pairs: draft?.pairs ?? [] }
 }
 

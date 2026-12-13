@@ -19,7 +19,7 @@ export const subjectCodes = [
   
   export const gradeCodes = ["1", "2", "3", "4", "5"] as const
   export const difficultyCodes = ["easy", "medium", "hard"] as const
-  export const questionTypes = ["multiple_choice", "true_false", "matching"] as const
+  export const questionTypes = ["multiple_choice", "true_false", "matching", "ordering"] as const
   
   export type SubjectCode = (typeof subjectCodes)[number]
   export type GradeCode = (typeof gradeCodes)[number]
@@ -28,6 +28,7 @@ export const subjectCodes = [
 
   export type MatchItem = { id: string; text: string }
   export type MatchPair = { left_id: string; right_id: string }
+  export type OrderingItem = { id: string; text: string }
   
   export type Question = {
     id: string
@@ -40,11 +41,13 @@ export const subjectCodes = [
       options?: string[]
       left_items?: MatchItem[]
       right_items?: MatchItem[]
+      items?: OrderingItem[]
     }
     answer: {
       correct_index?: number
       correct_bool?: boolean
       pairs?: MatchPair[]
+      correct_order?: string[]
     }
     explanation?: {
       text: string
@@ -68,11 +71,13 @@ export const subjectCodes = [
         options?: string[]
         left_items?: MatchItem[]
         right_items?: MatchItem[]
+        items?: OrderingItem[]
       }
       answer: {
         correct_index?: number
         correct_bool?: boolean
         pairs?: MatchPair[]
+        correct_order?: string[]
       }
       explanation?: {
         text: string
@@ -120,6 +125,13 @@ export const subjectCodes = [
         true_count: number
         false_count: number
       }
+      pair_counts: {
+        left_id: string
+        right_id: string
+        count: number
+        correct: boolean
+      }[]
+      ordering_counts?: { order: string[]; count: number; correct: boolean }[]
     }
   }
   
@@ -226,6 +238,15 @@ export const subjectCodes = [
         difficulty: DifficultyCode
         content: { question: string; left_items: MatchItem[]; right_items: MatchItem[] }
         answer: { pairs: MatchPair[] }
+        explanation: { text: string } | null
+      }
+    | {
+        type: "ordering"
+        subject: SubjectCode
+        grade: GradeCode
+        difficulty: DifficultyCode
+        content: { question: string; items: OrderingItem[] }
+        answer: { correct_order: string[] }
         explanation: { text: string } | null
       }
 

@@ -1,5 +1,5 @@
 import { ApiRequestError } from "./errors"
-import { type CreatedAtSort, type Question } from "./question"
+import { type CreatedAtSort, type GradeCode, type Question, type QuestionInput, type SubjectCode } from "./question"
 import { type ApiResponse } from "./types"
 
 export type QuestionSetItem = {
@@ -34,6 +34,64 @@ export type QuestionSetInput = {
   title: string
   description: string
   questions: string[]
+}
+
+export type LessonKnowledge = {
+  lesson_id: string
+  subject: SubjectCode
+  grade: GradeCode
+  book: string
+  chapter: string
+  title: string
+  pages: string
+}
+
+export type LessonKnowledgeListQuery = {
+  page_index: number
+  page_size: number
+  subject?: string
+  grade?: string
+  title?: string
+}
+
+export type LessonKnowledgeListResponse = {
+  lessons: LessonKnowledge[]
+  meta: QuestionSetListMeta
+}
+
+export type GenerateQuestionSetInput = {
+  title: string
+  description: string
+  quantity: number
+  difficulty: string[]
+  grade: GradeCode
+  subject: SubjectCode
+  lesson: string[]
+  question_type: Question["type"][]
+}
+
+export type LlmQuestionDraft = {
+  id?: string
+  type: Question["type"]
+  subject: Question["subject"]
+  grade: Question["grade"]
+  difficulty: Question["difficulty"]
+  content: Question["content"]
+  answer: Question["answer"]
+  explanation?: { text: string } | null
+}
+
+export type GenerateQuestionSetResult = {
+  id?: string
+  title: string
+  description: string
+  questions: LlmQuestionDraft[]
+}
+
+export type SaveLlmQuestionSetInput = {
+  title: string
+  description: string
+  questions: QuestionInput[]
 }
 
 async function readResult<T>(response: Response) {
@@ -95,6 +153,54 @@ export async function updateQuestionSet(setId: string, input: QuestionSetInput, 
     }),
   })
   return readResult<null>(response)
+}
+
+export async function listLessonKnowledge(query: LessonKnowledgeListQuery, token: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({
+    page_index: String(query.page_index),
+    page_size: String(query.page_size),
+  })
+  if (query.subject) params.set("subject", query.subject)
+  if (query.grade) params.set("grade", query.grade)
+  const title = query.title?.trim()
+  if (title) params.set("title", title)
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/lesson-knowledge?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+  })
+  return readResult<LessonKnowledgeListResponse>(response)
+}
+
+export async function generateLlmQuestionSet(input: GenerateQuestionSetInput, token: string, signal?: AbortSignal) {
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/llm-question-sets/generate`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      title: input.title.trim(),
+      description: input.description.trim(),
+      quantity: input.quantity,
+      difficulty: input.difficulty,
+      grade: input.grade,
+      subject: input.subject,
+      lesson: input.lesson,
+      question_type: input.question_type,
+    }),
+    signal,
+  })
+  return readResult<GenerateQuestionSetResult>(response)
+}
+
+export async function saveLlmQuestionSet(input: SaveLlmQuestionSetInput, token: string) {
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/llm-question-sets`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      title: input.title.trim(),
+      description: input.description.trim(),
+      questions: input.questions,
+    }),
+  })
+  return readResult<QuestionSetItem>(response)
 }
 
 export async function deleteQuestionSet(setId: string, token: string) {

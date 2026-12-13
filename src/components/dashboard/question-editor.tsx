@@ -5,6 +5,7 @@ import { Check, Plus, X } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
+import { OrderingFields } from "@/components/dashboard/ordering-fields"
 import { MatchingFields, defaultLeft, defaultRight, matchingError } from "@/components/dashboard/matching-fields"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -35,6 +36,7 @@ import {
   type GradeCode,
   type MatchItem,
   type MatchPair,
+  type OrderingItem,
   type Question,
   type QuestionType,
   type SubjectCode,
@@ -47,6 +49,7 @@ import {
   questionTypeLabel,
 } from "@/lib/i18n/question-bank-copy"
 import { useLanguage } from "@/lib/i18n/language"
+import { defaultOrderingDraft, orderingError, orderingQuestionParts } from "@/lib/ordering"
 
 const optionLetters = ["A", "B", "C", "D", "E", "F", "G", "H"]
 
@@ -62,6 +65,8 @@ type Draft = {
   leftItems: MatchItem[]
   rightItems: MatchItem[]
   pairs: MatchPair[]
+  orderingItems: OrderingItem[]
+  correctOrder: string[]
   explanation: string
 }
 
@@ -78,6 +83,7 @@ function emptyDraft(): Draft {
     leftItems: defaultLeft(),
     rightItems: defaultRight(),
     pairs: [],
+    ...defaultOrderingDraft(),
     explanation: "",
   }
 }
@@ -96,12 +102,25 @@ function draftFromQuestion(question: Question): Draft {
     leftItems: question.content.left_items?.length ? question.content.left_items.map((item) => ({ ...item })) : defaultLeft(),
     rightItems: question.content.right_items?.length ? question.content.right_items.map((item) => ({ ...item })) : defaultRight(),
     pairs: question.answer.pairs ? question.answer.pairs.map((pair) => ({ ...pair })) : [],
+    ...(question.content.items
+      ? { orderingItems: question.content.items.map((item) => ({ ...item })), correctOrder: question.answer.correct_order ?? [] }
+      : defaultOrderingDraft()),
     explanation: question.explanation?.text ?? "",
   }
 }
 
 function draftToInput(draft: Draft): QuestionInput {
   const explanation = draft.explanation.trim() ? { text: draft.explanation.trim() } : null
+  if (draft.type === "ordering") {
+    return {
+      type: "ordering",
+      subject: draft.subject,
+      grade: draft.grade,
+      difficulty: draft.difficulty,
+      ...orderingQuestionParts(draft.question, draft.orderingItems, draft.correctOrder),
+      explanation,
+    }
+  }
   if (draft.type === "true_false") {
     return {
       type: "true_false",
@@ -150,6 +169,7 @@ function draftError(draft: Draft) {
     if (draft.correctIndex < 0 || draft.correctIndex >= options.length) return "INVALID_CORRECT_INDEX"
   }
   if (draft.type === "matching") return matchingError(draft.leftItems, draft.rightItems, draft.pairs)
+  if (draft.type === "ordering") return orderingError(draft.orderingItems, draft.correctOrder)
   return undefined
 }
 
@@ -251,7 +271,7 @@ function QuestionEditorForm({
 
   function setType(next: QuestionType) {
     setDraft((current) => {
-      if (next === "true_false") return { ...current, type: next }
+      if (next === "true_false" || next === "ordering") return { ...current, type: next }
       if (next === "matching") {
         return {
           ...current,
@@ -283,7 +303,9 @@ function QuestionEditorForm({
             ? copy.editLeadChoice
             : draft.type === "matching"
               ? copy.editLeadMatching
-              : copy.editLeadBool}
+              : draft.type === "ordering"
+                ? copy.editLeadOrdering
+                : copy.editLeadBool}
         </SheetDescription>
       </div>
 
@@ -402,6 +424,12 @@ function QuestionEditorForm({
               {copy.addOption}
             </Button>
           </fieldset>
+        ) : draft.type === "ordering" ? (
+          <OrderingFields
+            orderingItems={draft.orderingItems}
+            correctOrder={draft.correctOrder}
+            onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+          />
         ) : draft.type === "matching" ? (
           <MatchingFields
             leftItems={draft.leftItems}

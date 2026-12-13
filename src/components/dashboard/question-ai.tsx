@@ -5,8 +5,10 @@ import { Check, Plus, Sparkles, X } from "lucide-react"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
+import { OrderingFields, OrderingAnswer } from "@/components/dashboard/ordering-fields"
 import { MatchingFields, defaultLeft, defaultRight, matchingError, matchAnswerText } from "@/components/dashboard/matching-fields"
 import { Badge } from "@/components/ui/badge"
+import { QuestionCheckbox, QuestionFilterSelect, QuestionFilterSummary, questionFilterLabelClass } from "@/components/dashboard/question-filters"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -36,6 +38,7 @@ import {
   type QuestionType,
   type MatchItem,
   type MatchPair,
+  type OrderingItem,
   type SubjectCode,
 } from "@/lib/api/question"
 import { translateError } from "@/lib/i18n/dictionaries"
@@ -46,6 +49,7 @@ import {
   questionTypeLabel,
 } from "@/lib/i18n/question-bank-copy"
 import { useLanguage } from "@/lib/i18n/language"
+import { defaultOrderingDraft, orderingError, orderingQuestionParts } from "@/lib/ordering"
 
 const optionLetters = ["A", "B", "C", "D", "E", "F", "G", "H"]
 const generateWaitMs = 60_000
@@ -64,6 +68,8 @@ type Draft = {
   leftItems: MatchItem[]
   rightItems: MatchItem[]
   pairs: MatchPair[]
+  orderingItems: OrderingItem[]
+  correctOrder: string[]
   explanation: string
 }
 
@@ -85,6 +91,9 @@ function draftFromQuestion(question: Question): Draft {
     leftItems: question.content.left_items?.length ? question.content.left_items.map((item) => ({ ...item })) : defaultLeft(),
     rightItems: question.content.right_items?.length ? question.content.right_items.map((item) => ({ ...item })) : defaultRight(),
     pairs: question.answer.pairs ? question.answer.pairs.map((pair) => ({ ...pair })) : [],
+    ...(question.content.items
+      ? { orderingItems: question.content.items.map((item) => ({ ...item })), correctOrder: question.answer.correct_order ?? [] }
+      : defaultOrderingDraft()),
     explanation: question.explanation?.text ?? "",
   }
 }
@@ -97,11 +106,12 @@ function draftError(draft: Draft) {
     if (draft.correctIndex < 0 || draft.correctIndex >= options.length) return "INVALID_CORRECT_INDEX"
   }
   if (draft.type === "matching") return matchingError(draft.leftItems, draft.rightItems, draft.pairs)
+  if (draft.type === "ordering") return orderingError(draft.orderingItems, draft.correctOrder)
   if (draft.type === "true_false" && typeof draft.correctBool !== "boolean") return "REQUIRED_CORRECT_ANSWER"
   return undefined
 }
 
-function questionError(question: Question) {
+export function questionError(question: Question) {
   if (!(subjectCodes as readonly string[]).includes(question.subject)) return "INVALID_SUBJECT"
   if (!(gradeCodes as readonly string[]).includes(question.grade)) return "INVALID_GRADE"
   if (!(difficultyCodes as readonly string[]).includes(question.difficulty)) return "INVALID_DIFFICULTY"
@@ -109,9 +119,19 @@ function questionError(question: Question) {
   return draftError(draftFromQuestion(question))
 }
 
-function toInput(question: Question): QuestionInput {
+export function toInput(question: Question): QuestionInput {
   const text = question.explanation?.text.trim() ?? ""
   const explanation = text ? { text } : null
+  if (question.type === "ordering") {
+    return {
+      type: "ordering",
+      subject: question.subject,
+      grade: question.grade,
+      difficulty: question.difficulty,
+      ...orderingQuestionParts(question.content.question, question.content.items ?? [], question.answer.correct_order ?? []),
+      explanation,
+    }
+  }
   if (question.type === "true_false") {
     return {
       type: "true_false",
@@ -152,6 +172,24 @@ function toInput(question: Question): QuestionInput {
   }
 }
 
+export function blankQuestion(subject: SubjectCode, grade: GradeCode): Question {
+  return {
+    id: "",
+    type: "multiple_choice",
+    subject,
+    grade,
+    difficulty: "easy",
+    content: { question: "", options: ["", "", "", ""] },
+    answer: { correct_index: 0 },
+    explanation: undefined,
+    correct_rate: 0,
+    total_answer: 0,
+    created_by: "",
+    created_at: "",
+    updated_at: "",
+  }
+}
+
 function applyDraft(source: Question, draft: Draft): Question {
   const text = draft.explanation.trim()
   const shared = {
@@ -165,6 +203,13 @@ function applyDraft(source: Question, draft: Draft): Question {
     correct_rate: source.correct_rate,
     total_answer: source.total_answer,
     explanation: text ? { text } : undefined,
+  }
+  if (draft.type === "ordering") {
+    return {
+      ...shared,
+      type: "ordering",
+      ...orderingQuestionParts(draft.question, draft.orderingItems, draft.correctOrder),
+    }
   }
   if (draft.type === "true_false") {
     return {
@@ -446,22 +491,25 @@ export function QuestionAi({
             </div>
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
               <div className="grid gap-4 sm:grid-cols-2">
-                <FieldSelect
+                <QuestionFilterSelect
                   label={copy.subject}
                   value={subject}
-                  onChange={(value) => setSubject(value as SubjectCode)}
+                  onChange={setSubject}
+                  disabled={generate.isPending}
                   options={subjectCodes.map((item) => ({ value: item, label: copy.subjects[item] }))}
                 />
-                <FieldSelect
+                <QuestionFilterSelect
                   label={copy.grade}
                   value={grade}
-                  onChange={(value) => setGrade(value as GradeCode)}
+                  onChange={setGrade}
+                  disabled={generate.isPending}
                   options={gradeCodes.map((item) => ({ value: item, label: gradeLabel(copy, item) }))}
                 />
-                <FieldSelect
+                <QuestionFilterSelect
                   label={copy.type}
                   value={type}
-                  onChange={(value) => setType(value as QuestionType)}
+                  onChange={setType}
+                  disabled={generate.isPending}
                   options={questionTypes.map((item) => ({ value: item, label: questionTypeLabel(copy, item) }))}
                 />
                 <div className="flex flex-col gap-2">
@@ -477,14 +525,12 @@ export function QuestionAi({
                 </div>
               </div>
               <fieldset className="flex flex-col gap-2" disabled={generate.isPending}>
-                <legend className="text-[15px] font-bold">{copy.difficulty}</legend>
+                <legend className={questionFilterLabelClass}>{copy.difficulty}</legend>
                 <p className="text-sm text-muted-foreground">{copy.aiDifficultyHint}</p>
                 <div className="flex flex-wrap gap-4">
                   {difficultyCodes.map((code) => (
-                    <label key={code} className="inline-flex items-center gap-2 text-sm font-bold">
-                      <input
-                        type="checkbox"
-                        className="size-5 accent-primary"
+                    <label key={code} className="inline-flex cursor-pointer items-center gap-2 text-sm font-bold has-disabled:cursor-not-allowed">
+                      <QuestionCheckbox
                         checked={difficulties.includes(code)}
                         onChange={(event) => toggleDifficulty(code, event.target.checked)}
                       />
@@ -493,6 +539,14 @@ export function QuestionAi({
                   ))}
                 </div>
               </fieldset>
+              <QuestionFilterSummary
+                filters={[
+                  { key: "type", label: copy.type, value: questionTypeLabel(copy, type) },
+                  { key: "subject", label: copy.subject, value: copy.subjects[subject] },
+                  { key: "grade", label: copy.grade, value: gradeLabel(copy, grade) },
+                  difficulties.length ? { key: "difficulty", label: copy.difficulty, value: difficulties.map((code) => difficultyLabel(copy, code)).join(", ") } : null,
+                ]}
+              />
               <div className="flex flex-col gap-2">
                 <Label htmlFor="ai-description">{copy.aiDescription}</Label>
                 <Textarea
@@ -543,7 +597,7 @@ function ErrorLine({ code, text, loginTitle }: { code?: string; text: string; lo
   )
 }
 
-function PreviewCard({
+export function PreviewCard({
   index,
   question,
   pending,
@@ -597,6 +651,8 @@ function PreviewCard({
             )
           })}
         </ul>
+      ) : question.type === "ordering" ? (
+        <OrderingAnswer items={question.content.items} order={question.answer.correct_order} label={copy.orderingCorrect} />
       ) : question.type === "matching" ? (
         <p className="text-sm font-bold text-[#2f9d32]">
           {matchAnswerText(question.content.left_items, question.content.right_items, question.answer.pairs)}
@@ -626,7 +682,7 @@ function PreviewCard({
   )
 }
 
-function AiQuestionForm({
+export function AiQuestionForm({
   question,
   onCancel,
   onSave,
@@ -642,7 +698,7 @@ function AiQuestionForm({
 
   function setQuestionType(next: QuestionType) {
     setDraft((current) => {
-      if (next === "true_false") return { ...current, type: next }
+      if (next === "true_false" || next === "ordering") return { ...current, type: next }
       if (next === "matching") {
         return {
           ...current,
@@ -660,14 +716,16 @@ function AiQuestionForm({
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b px-5 py-5 pr-14">
         <Badge variant="success">{copy.editing}</Badge>
-        <SheetTitle className="mt-3 text-2xl font-extrabold">{copy.editTitle}</SheetTitle>
-        <SheetDescription className="mt-1">
+        <h2 className="mt-3 text-2xl font-extrabold">{copy.editTitle}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           {draft.type === "multiple_choice"
             ? copy.editLeadChoice
             : draft.type === "matching"
               ? copy.editLeadMatching
-              : copy.editLeadBool}
-        </SheetDescription>
+              : draft.type === "ordering"
+                ? copy.editLeadOrdering
+                : copy.editLeadBool}
+        </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -782,6 +840,12 @@ function AiQuestionForm({
               {copy.addOption}
             </Button>
           </fieldset>
+        ) : draft.type === "ordering" ? (
+          <OrderingFields
+            orderingItems={draft.orderingItems}
+            correctOrder={draft.correctOrder}
+            onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+          />
         ) : draft.type === "matching" ? (
           <MatchingFields
             leftItems={draft.leftItems}
@@ -860,7 +924,7 @@ function AiQuestionForm({
   )
 }
 
-function FieldSelect({
+export function FieldSelect({
   label,
   value,
   options,

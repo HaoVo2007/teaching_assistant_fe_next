@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -7,7 +8,7 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     rules: {
-      "*.css": {
+      "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
@@ -15,4 +16,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase !== PHASE_DEVELOPMENT_SERVER || process.platform !== "linux") return nextConfig;
+
+  // Use polling for both Next.js file watchers when Linux inotify is exhausted.
+  const pollIntervalMs = 1000;
+  process.env.WATCHPACK_POLLING ??= String(pollIntervalMs);
+
+  return { ...nextConfig, watchOptions: { pollIntervalMs } };
+}
