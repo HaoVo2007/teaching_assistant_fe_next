@@ -12,7 +12,7 @@ import { useGameFullscreen } from "../use-game-fullscreen"
 import track from "../marble-race/race.module.css"
 import city from "./ufo.module.css"
 import { drawCity } from "./art"
-import { enter, mission, tick, type Phase } from "./mission"
+import { enter, launch, settleMission, mission, tick, type Phase } from "./mission"
 
 export function UfoPreview() {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -28,7 +28,7 @@ export function UfoPreview() {
 }
 
 const lines = {
-  vi: { city:"Bắt đầu chuyến săn", blackout:"Thành phố mất điện…", arrival:"UFO xuất hiện!", scan:"UFO đang quét tìm mục tiêu…", lock:"Đã khóa mục tiêu!", lift:"Tia sáng đang nâng bạn lên!", struggle:"Đang cố gắng thoát khỏi UFO!", escape:"Thoát rồi! Hạ cánh an toàn!", beamUp:"UFO bắt được rồi!", caught:"UFO đã tìm thấy bạn!", end:"Kết quả chuyến săn", capture:"UFO bắt giữ", resistance:"Khả năng thoát", next:"Tìm người tiếp theo" },
+  vi: { city:"Bắt đầu chuyến săn", blackout:"Thành phố mất điện…", arrival:"UFO xuất hiện!", scan:"UFO đang quét tìm mục tiêu…", lock:"Đã khóa mục tiêu!", lift:"Tia sáng đang nâng bạn lên!", struggle:"Đang cố gắng thoát khỏi UFO!", escape:"Thoát rồi! Hạ cánh an toàn!", beamUp:"UFO bắt được rồi!", caught:"UFO đã tìm thấy bạn!", end:"Kết quả chuyến săn", capture:"UFO bắt giữ", resistance:"Khả năng thoát", next:"UFO tiếp tục săn" },
   en: { city:"Start the mission", blackout:"The city lights are going out…", arrival:"Here comes the UFO!", scan:"Scanning the city…", lock:"Target locked!", lift:"The beam is lifting you!", struggle:"Trying to escape the UFO!", escape:"Escaped! A safe landing!", beamUp:"Got you!", caught:"The UFO found you!", end:"Mission results", capture:"UFO capture", resistance:"Chance to escape", next:"Find the next student" },
 }
 
@@ -43,7 +43,7 @@ function cue(audio: AudioContext, phase: Phase) {
     envelope.gain.exponentialRampToValueAtTime(.001,now+2.1)
     engine.connect(envelope);envelope.connect(audio.destination);engine.start(now);engine.stop(now+2.15)
   }
-  const notes = phase==="caught" ? [523,659,784,1046] : phase==="escape" ? [493,392,294] : phase==="blackout" ? [330,210,130] : phase==="arrival" ? [165,247,196] : phase==="lock" ? [660,880] : []
+  const notes = phase==="caught" ? [523,659,784,1046] : phase==="escape" ? [493,392,294] : phase==="blackout" ? [330,210,130] : phase==="arrival" ? [165,247,196] : phase==="lock" ? [660,880] : phase==="scan" ? [830,415] : phase==="lift" ? [244,366,488] : []
   notes.forEach((hz,i)=>{
     const source=audio.createOscillator(), gain=audio.createGain(), at=audio.currentTime+i*.14
     source.type="sine"; source.frequency.value=hz
@@ -88,8 +88,14 @@ function Round({config,words,copy,replay,settings,muted}:{muted:boolean;config:F
   const choose=(next:Phase)=>{
     if(!muted && !sound.current && window.AudioContext) sound.current=new AudioContext()
     if(!muted && sound.current) { void sound.current.resume().catch(()=>{});cue(sound.current,next) }
-    enter(scene,next);setPhase(next)
+    if(next==="blackout" || next==="scan") launch(scene,next==="blackout")
+    else enter(scene,next)
+    setPhase(scene.phase)
   }
+  useEffect(()=>{
+    const context = sound.current
+    if (context) void (muted ? context.suspend() : context.resume()).catch(()=>{})
+  },[muted])
   useEffect(()=>()=>{void sound.current?.close().catch(()=>{});sound.current=null},[])
   useEffect(()=>{
     const p=ref.current?.getContext("2d")
@@ -118,6 +124,10 @@ function Round({config,words,copy,replay,settings,muted}:{muted:boolean;config:F
   return <div className={track.layout}>
     <section className={track.board}>
       <div className={track.actions}>
+        {!["city","end","caught"].includes(phase) && <>
+          {phase!=="escape" && <button className={styles.blueButton} onClick={()=>{settleMission(scene);setPhase(scene.phase)}}>{copy.skip}</button>}
+          <button className={styles.quietButton} onClick={()=>choose("end")}>{copy.finish}</button>
+        </>}
         {phase==="city" && <button type="button" className={styles.goldButton} onClick={()=>choose("blackout")}><Orbit/>{words.city}</button>}
         {phase==="caught" && <>
           {!complete && <button type="button" className={styles.blueButton} onClick={()=>choose("scan")}>{words.next}</button>}
@@ -133,7 +143,7 @@ function Round({config,words,copy,replay,settings,muted}:{muted:boolean;config:F
         {phase==="caught" ? <p className={styles.studentName}>{person?.name}</p> : <ul className={city.list}>{scene.picked.map(i=><li key={i}>{config.students[i].name}</li>)}</ul>}
       </section></div> : phase!=="city" && <div className={city.status}>
         <strong role="status">{words[phase]}</strong>
-        {["lock","lift","struggle","escape","beamUp"].includes(phase) && <b>{person?.name}</b>}
+        
         {["struggle","escape","beamUp"].includes(phase) && <div className={city.meters}>{[words.capture,words.resistance].map((text,i)=><label key={text}>{text} · {meters[i]}%<progress value={meters[i]} max={100}/></label>)}</div>}
       </div>}
       </div>

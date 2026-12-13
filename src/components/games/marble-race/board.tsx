@@ -23,10 +23,13 @@ export function RacePreview() {
   return <canvas ref={ref} width={width} height={580} aria-hidden="true" className="block h-full w-full object-cover"/>
 }
 
-export function RaceBoard({ students, running, target, onArrival, finish, label }: {
+export function RaceBoard({ students, running, target, plan, skipped, cue, onArrival, finish, label }: {
+  plan: ReturnType<typeof import("../round-plan").planRace>; skipped: boolean; cue: (sound: import("../use-game-audio").Cue) => void
   students: FishingStudent[]; running: boolean; target: number
   onArrival: (indexes: number[]) => void; finish: string; label: string
 }) {
+  const skip = useEffectEvent(() => skipped)
+  const play = useEffectEvent(cue)
   const ref = useRef<HTMLCanvasElement>(null)
   const field = useRef<ReturnType<typeof createField> | null>(null)
   const finishText = useEffectEvent(() => finish)
@@ -50,7 +53,7 @@ export function RaceBoard({ students, running, target, onArrival, finish, label 
       const bottom = cameraY + height
       p.setTransform(pixelScale, 0, 0, pixelScale, 0, 0)
       p.translate(0, -cameraY)
-      drawBoard(p, time, springHits, running, finishText(), cameraY, bottom)
+      drawBoard(p, time, springHits, running && time >= 3, finishText(), cameraY, bottom)
       effects.draw(p)
       const visible = balls.filter(b => !b.finished && b.y >= cameraY && b.y <= bottom)
       for (const b of visible) drawMarble(p, b)
@@ -73,6 +76,12 @@ export function RaceBoard({ students, running, target, onArrival, finish, label 
         }
       }
       drawTags(p, tags)
+      if (running && time < 3) {
+        p.textAlign = "center"
+        p.font = "900 52px system-ui"
+        p.fillStyle = ["#ff8f8f", "#ffe487", "#a7ffbd"][Math.floor(time)]
+        p.fillText(String(3-Math.floor(time)), width / 2, 170)
+      }
       p.restore()
     }
     const resize = () => {
@@ -85,7 +94,16 @@ export function RaceBoard({ students, running, target, onArrival, finish, label 
       canvas.height = Math.round(height * pixelScale)
       paint()
     }
+    let lastImpactSound = -1
+    let beat = -1
     const tick = (now: number) => {
+      if (skip()) return
+      const currentBeat = Math.floor(time)
+      if (currentBeat !== beat) {
+        beat = currentBeat
+        if (beat < 4 || beat >= 14) play(beat === 3 ? "catch" : "bite")
+        else play(beat % 2 ? "roll" : "click")
+      }
       const dt = last ? Math.min(.064, (now - last) / 1000) : 0
       debt += dt
       last = now
@@ -93,8 +111,12 @@ export function RaceBoard({ students, running, target, onArrival, finish, label 
       while (debt >= step && total < target) {
         debt -= step
         time += step
-        if (time < .39) continue
-        const next = advance(balls, time, springHits).slice(0, target - total)
+        if (time < 3) continue
+        const next = advance(balls, time, springHits, plan.arrivals).slice(0, target - total)
+        if (time-lastImpactSound > .3 && balls.some(b=> b.impact>135 && b.y>=cameraY && b.y<=cameraY+height)) {
+          lastImpactSound = time
+          play("click")
+        }
         for (const b of balls) if (b.impact) effects.burst(b, time)
         for (const i of next) {
           effects.burst(balls[i], time, true)
@@ -111,7 +133,7 @@ export function RaceBoard({ students, running, target, onArrival, finish, label 
       if (time >= .39 && focus) cameraY = follow(cameraY, focus, dt, showFinish, height)
       effects.update(dt)
       paint()
-      if (arrived.length) onArrival(arrived)
+      if (arrived.length) { play("catch"); onArrival(arrived) }
       if (done) celebration += dt
       if (!done || celebration < 1.65) frame = requestAnimationFrame(tick)
     }
@@ -120,6 +142,6 @@ export function RaceBoard({ students, running, target, onArrival, finish, label 
     resize()
     if (running) frame = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(frame); observer.disconnect() }
-  }, [students, running, target, onArrival])
+  }, [students, running, target, plan, onArrival])
   return <div className={`${track.viewport} ${track.marbleViewport}`}><canvas ref={ref} width={width} height={viewHeight} aria-label={label} role="img" className="block h-auto w-full rounded-xl"/></div>
 }

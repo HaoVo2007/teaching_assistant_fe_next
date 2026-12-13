@@ -10,6 +10,7 @@ import { useLanguage } from "@/lib/i18n/language"
 import { gamesCopy } from "./copy"
 import { OceanScene } from "./lucky-fishing/ocean-scene"
 
+import { PotatoPreview } from "./hot-potato/game"
 import { DinoPreview } from "./dino/game"
 import { UfoPreview } from "./ufo/game"
 import { DuckPreview } from "./duck-race/board"
@@ -84,6 +85,16 @@ export function GamesCatalog() {
                 <p className="mt-1 text-sm text-muted-foreground">{copy.dinoLead}</p>
               </div>
               <Link href="/dashboard/games/dino-chase" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
+            </div>
+          </article>
+          <article className="group max-w-2xl overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
+            <div className="relative isolate h-44 overflow-hidden bg-[#7cdbda] sm:h-64"><PotatoPreview/></div>
+            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+              <div>
+                <h2 className="text-xl font-extrabold text-foreground">{copy.potato}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">{copy.potatoLead}</p>
+              </div>
+              <Link href="/dashboard/games/hot-potato" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
             </div>
           </article>
         </TabsContent>

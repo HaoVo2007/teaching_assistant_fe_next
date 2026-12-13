@@ -15,11 +15,11 @@ function shape(p:Pen,points:number[][],color:string){
   p.closePath();p.fillStyle=color;p.fill()
 }
 function rex(p:Pen,s:Chase){
-  const chew=s.phase==="chew", step=Math.sin(s.time*(s.phase==="pounce"?15:9))
+  const holding=s.phase==="hold", step=Math.sin(s.time*(s.phase==="pounce"?15:9))
   const slip=s.phase==="run"?Math.max(0,1-Math.abs(s.age-4.5)*2):0
   p.save();p.translate(s.rexX,s.rexY+Math.abs(step)*3)
-  p.rotate(slip*.47)
-  if(chew){
+  p.rotate(slip*.47 + (s.phase==="escape" ? Math.sin(Math.min(1,s.age)*Math.PI)*.48 : 0))
+  if(holding){
     const sit=Math.min(1,s.age*3)
     p.scale(1,1-sit*.17)
     p.rotate(-sit*.08)
@@ -38,7 +38,7 @@ function rex(p:Pen,s:Chase){
   ink(p,"M-46 -64 C-32 -81 -6 -69 -7 -52 C-6 -41 -19 -32 -21 -26 L-15 -13 Q-8 -11 -1 -10 Q8 -3 -2 0 L-24 0 Q-31 -2 -30 -10 L-37 -27 C-49 -37 -53 -51 -46 -64Z",shade(p,-71,0,"#9dcd80","#68aa79","#478677"),outline,2.3)
   ink(p,"M-14 -5 Q-8 -12 -5 -4 L-4 -1 L-13 -1ZM-3 -5 Q3 -11 6 -4 Q6 -1 -2 -1Z","#f7d49a",outline,1)
   p.restore()
-  const bite=chew?Math.abs(step)*.23:s.phase==="roar"||s.phase==="pounce"?.36:Math.max(0,step)*.12
+  const bite=holding?0:s.phase==="roar"||s.phase==="pounce"?.36:Math.max(0,step)*.12
   p.save();p.translate(34,-96);p.rotate(bite)
   ink(p,"M-4 -1 Q14 4 61 -2 Q66 14 51 19 C27 27 3 23 -4 9Z","#9abe81",outline,2.2)
   ink(p,"M0 0 Q27 3 59 -2 Q56 12 42 14 Q14 20 0 7Z","#763c50")
@@ -59,7 +59,7 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
   const t=s.time,d=s.distance
   const erupt=s.phase==="roar" || (s.phase==="run" && s.age>5 && s.age<6.5)
   p.save()
-  const shake=erupt||s.phase==="chew"&&s.age<.3 ? Math.sin(t*27)*2:0
+  const shake=erupt||s.phase==="hold"&&s.age<.3 ? Math.sin(t*27)*2:0
   const center=s.focus>=0?s.runners[s.focus]:{x:480,y:270}
   const cx=Math.min(960*(s.zoom-1),Math.max(0,center.x*(s.zoom-1)))
   const cy=center.y*(s.zoom-1)
@@ -96,7 +96,12 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
   for(const o of obstacles(d)){
     if(o.type===0){limb(p,o.x-25,o.y,o.x+23,o.y-8,13,"#9b6943");oval(p,o.x+24,o.y-8,5,7,"#efd196")}
     else if(o.type===1){oval(p,o.x,o.y,20,17,"#889792",t);oval(p,o.x+Math.cos(t*4)*9,o.y+Math.sin(t*4)*9,5,3,"#b8c4b6")}
-    else oval(p,o.x,o.y,39,11,"#997354")
+    else if(o.type===2) oval(p,o.x,o.y,39,11,"#997354")
+    else {
+      limb(p,o.x-34,o.y,o.x+31,o.y-29,12,"#855838")
+      limb(p,o.x+8,o.y-18,o.x+3,o.y-37,5,"#855838")
+      oval(p,o.x+33,o.y-33,23,14,"#559856")
+    }
   }
   for(let i=0;i<7;i++){
     const x=i*177-d%177
@@ -111,7 +116,22 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
     const explore=s.phase==="ready"||s.phase==="explore"
     const beat=t*(explore?2.2:11)+r.rhythm
     const wave=Math.sin(beat), react=Math.sin(r.reaction*Math.PI)
-    const x=r.x+(explore?Math.sin(t*.55+r.rhythm)*14:0),y=r.y-(r.action==="jump"?react*39:0)-Math.abs(wave)*(explore?(r.id%4===0?8:1.5):4)
+    let x=r.x+(explore?Math.sin(t*.55+r.rhythm)*14:0),y=r.y-(r.action==="jump"?react*39:0)-Math.abs(wave)*(explore?(r.id%4===0?8:1.5):4)
+    if (r.id === s.focus && s.phase === "hold") {
+      const lift = Math.min(1,s.age * 3)
+      x += (s.rexX + 42 - x) * lift
+      y += (s.rexY - 65 - y) * lift
+    }
+    if (r.id === s.focus && s.phase === "escape") {
+      x += Math.min(925 - x,s.age * 120)
+      y -= Math.sin(Math.min(1,s.age) * Math.PI) * 42
+    }
+    if (s.phase === "run" || s.phase === "pounce") {
+      for (let i=0;i<3;i++) {
+        const age = (t*2 + r.rhythm + i/3)%1
+        oval(p,x-6-age*21,r.y-age*8,1+age*2,1.5,r.action==="slip"?"#91653f":"#fff2c399")
+      }
+    }
     oval(p,x,r.y+3,10,3,"#63563440")
     p.save();p.translate(x,y)
     p.rotate(r.action==="slip"?-.6*react:r.action==="trip"?.92*react:explore&&r.id%4===1?.2*(1+wave):.1)
@@ -128,7 +148,7 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
     }
   }
   drawTags(p,tags)
-  if(s.phase==="chew")for(let i=0;i<12;i++){
+  if(s.phase==="hold")for(let i=0;i<12;i++){
     const k=Math.min(1,s.age)
     oval(p,s.rexX+50+Math.sin(i*2)*k*70,s.rexY-32-Math.sin(k*3)*40+i%3*8,5+k*3,4,"#f8dda999")
   }

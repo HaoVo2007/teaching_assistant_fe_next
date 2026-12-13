@@ -1,5 +1,5 @@
 import { glow, ink, shade } from "../cartoon-art"
-import { bumpers, courseHeight, finishY, funnel, hammer, mud, rails, rotors, springs, width, type Marble } from "./physics"
+import { bumpers, courseHeight, finishY, funnel, hammer, mud, rails, rotors, springs, tunnelCenter, width, type Marble } from "./physics"
 
 type Pen = CanvasRenderingContext2D
 export const marbleColor = (index: number) => `hsl(${(index * 137.508 + 8) % 360} 72% 52%)`
@@ -49,6 +49,28 @@ export function drawBoard(p: Pen, time: number, springHits: number[], started: b
     bar(p, x, 3, x, courseHeight, 8, "#8fa9ed")
     bar(p, x - 1.5, 3, x - 1.5, courseHeight, 2, "#e4f0ff")
     for (let y = Math.floor(top / 20) * 20 + 12; y < bottom; y += 20) disk(p, x, y, 2.4, "#fff2b2")
+  }
+  if (bottom >= 2580 && top <= 3028) {
+    p.beginPath()
+    for (let y=2580; y<=3028; y+=4) p.lineTo(tunnelCenter(y),y)
+    p.strokeStyle="#9cecff45"
+    p.lineWidth=210
+    p.stroke()
+    for(let y=2580;y<3028;y+=45) {
+      p.beginPath()
+      p.ellipse(tunnelCenter(y),y,106,16,0,0,Math.PI*2)
+      p.strokeStyle="#befaff88"
+      p.lineWidth=3
+      p.stroke()
+    }
+  }
+  if (bottom >= finishY - 40) {
+    const light = p.createLinearGradient(0,finishY-35,0,finishY+12)
+    light.addColorStop(0,"#ffe37700")
+    light.addColorStop(.74,`rgba(255,235,133,${.38+.18*Math.sin(time*6)})`)
+    light.addColorStop(1,"#ffe37700")
+    p.fillStyle = light
+    p.fillRect(9,finishY-35,width-18,47)
   }
   for (const percent of [25, 50, 75]) {
     const y = 99 + (finishY - 99) * percent / 100

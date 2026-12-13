@@ -74,10 +74,10 @@ function Kelp({ x, y, color, scale }: { x: number; y: number; color: string; sca
 function FishingGear({ phase, id }: { id: string; phase: FishingPhase }) {
   const reduced = useReducedMotion()
   const fighting = phase === "struggle" && !reduced
-  const extended = phase === "casting" || phase === "bite" || phase === "struggle"
+  const extended = phase === "waiting" || phase === "approach" || phase === "casting" || phase === "bite" || phase === "struggle"
   const reeling = phase === "reeling"
-  const endX = extended ? 551 : 526
-  const endY = extended ? 362 : reeling ? 217 : 220
+  const endX = extended ? 551 : reeling ? 352 : 526
+  const endY = phase === "struggle" ? 362 : extended ? 315 : reeling ? 217 : 220
   const lineStart = extended ? "535 179" : reeling ? "515 141" : "525 159"
   const line = `M${lineStart} Q${extended ? "548 254" : "534 226"} ${endX} ${endY}`
   const transition = { duration: reduced ? 0 : fighting ? struggleSeconds : reeling ? liftSeconds : extended ? .85 : .55, ease: "easeInOut" as const }
@@ -86,7 +86,9 @@ function FishingGear({ phase, id }: { id: string; phase: FishingPhase }) {
     return `M240 316 Q395 ${y - 50} ${x} ${y}`
   }
   const rod = fighting ? struggle.map((beat) => rodPath(beat.tipX, beat.tipY)) : rodPath(tip[0], tip[1])
-  const tautLine = fighting ? struggle.map((beat) => `M${beat.tipX} ${beat.tipY} Q${(beat.tipX + beat.x) / 2} ${(beat.tipY + beat.y) / 2} ${beat.x} ${beat.y}`) : line
+  const castingLine = ["M525 159 Q530 163 526 220","M535 179 Q587 109 620 154",line]
+  const liftLine = [line.replace(/Q.*/, "Q520 250 551 348"), "M515 141 Q505 138 468 167", line]
+  const tautLine = reeling && !reduced ? liftLine : phase === "casting" && !reduced ? castingLine : fighting ? struggle.map((beat) => `M${beat.tipX} ${beat.tipY} Q${(beat.tipX + beat.x) / 2} ${(beat.tipY + beat.y) / 2} ${beat.x} ${beat.y}`) : line
 
   return (
     <>
@@ -99,15 +101,18 @@ function FishingGear({ phase, id }: { id: string; phase: FishingPhase }) {
         <path d="m278 289 8 4 2-4m-42 22 5 4m0-10 5 4m0-10 5 4" fill="none" stroke="#d7aa78" strokeWidth="2.4" strokeLinecap="round"/>
         </g>
       <motion.path initial={false} animate={{ d: tautLine }} transition={transition} fill="none" stroke="#fff6d8" strokeWidth="2"/>
-      <motion.g initial={false} animate={{ x: fighting ? struggle.map((beat) => beat.x) : endX, y: fighting ? struggle.map((beat) => beat.y) : phase === "bite" && !reduced ? [endY, endY + 12, endY, endY + 8, endY] : endY }} transition={transition}>
+      <motion.g initial={false} animate={{ x: fighting ? struggle.map((beat) => beat.x) : reeling && !reduced ? [551,468,endX] : phase === "casting" && !reduced ? [526, 620, endX] : endX, y: fighting ? struggle.map((beat) => beat.y) : reeling && !reduced ? [348,167,endY] : phase === "casting" && !reduced ? [220, 154, endY] : phase === "waiting" && !reduced ? [endY, endY+4, endY-2, endY+7, endY] : phase === "bite" && !reduced ? [endY, endY + 12, endY, endY + 8, endY] : endY }} transition={phase === "waiting" && !reduced ? { duration: 2.3, repeat: Infinity } : transition}>
         <path d="M11 25q3-7 8-3t6-3" fill="none" stroke="#ff956f" strokeWidth="5" strokeLinecap="round"/>
         <path d="M0 7v19c2 12 15 8 17-1l-4 2" fill="none" stroke="#ccebf3" strokeWidth="2.7" strokeLinecap="round"/>
         <path d="M-15 1c0-19 30-19 30 0-3 11-27 11-30 0Z" fill={`url(#${id}-ceramic)`} stroke="#ba435a" strokeWidth="2.5"/>
         <path d="M-13-2c3-16 24-16 27 0-9 4-17 4-27 0Z" fill={`url(#${id}-lacquer)`}/>
         <path d="M-6-9l4-2" stroke="#ffd1c8" strokeWidth="3" strokeLinecap="round"/>
       </motion.g>
+      {(phase==="waiting" || phase==="bite") && [0,1,2,3].map(i=>
+        <circle key={i} cx={541+i*7} cy={388+i%2*3} r={2+i%3} fill="#bff9ff" className={styles.bubble} style={{animationDelay:`${-i*.65}s`}}/>
+      )}
       {extended && <ellipse cx="551" cy="320" rx="30" ry="6" fill="none" stroke="#bcffff" strokeWidth="3" className={styles.ripple}/>}
-      {reeling && (
+      {(reeling || fighting || phase === "escaped") && (
         <motion.g initial={{ opacity: 0, y: 12 }} animate={{ opacity: [0, 1, 0], y: [12, -11, -25] }} transition={{ duration: reduced ? 0 : 0.7 }} fill="#b8ffff" stroke="#f1ffff" strokeWidth="2">
           <path d="M520 324q-28 3-43-28 27 4 43 28Zm57-9q7-37 31-43-2 24-31 43Zm-19 10q-7-28 1-50 14 25-1 50Z"/>
           <ellipse cx="525" cy="272" rx="7" ry="12" transform="rotate(-32 525 272)"/><circle cx="616" cy="298" r="6"/><circle cx="488" cy="276" r="5"/>
@@ -252,6 +257,12 @@ export function OceanScene({ phase = "ready", school, preview = false }: { phase
             <g className={styles.bubble} style={{ animationDelay: `${index * -.83}s` }}><circle r={radius} fill={`url(#${id}-bubble)`}/><path d={`M${-radius*.67} ${-radius*.28}q${radius*.15} ${-radius*.42} ${radius*.53} ${-radius*.45}`} fill="none" stroke="#efffff" strokeWidth="1.7" strokeLinecap="round"/></g>
           </g>
         ))}
+        <g transform="translate(360 281)">
+          <g className={styles.dragonfly} stroke="#396b72" strokeWidth="2">
+            <path d="M0 0Q-23-16-21-5Q-13 1 0 0Q9-19 15-14Q15-7 0 0Z" fill="#d8ffff"/>
+            <path d="M-9 6 5-3" strokeWidth="4" strokeLinecap="round"/>
+          </g>
+        </g>
         <Dock id={id}/>
         <Otter phase={phase} id={id}/>
         <FishingGear phase={phase} id={id}/>

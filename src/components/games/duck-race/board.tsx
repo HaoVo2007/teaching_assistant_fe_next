@@ -5,7 +5,7 @@ import type { FishingStudent } from "../lucky-fishing/use-fishing-round"
 import { marbleColor } from "../marble-race/draw"
 import { drawTags, placeTag, tagFont, type NameTag } from "../marble-race/name-labels"
 import track from "../marble-race/race.module.css"
-import { duckArt, riverArt, spray } from "./art"
+import { duckArt, lilyPads, riverArt, spray } from "./art"
 import { dt, finish, flock, swim, swirlDuration } from "./river"
 
 export function DuckPreview() {
@@ -24,11 +24,14 @@ export function DuckPreview() {
   return <canvas ref={ref} width={840} height={580} className="block h-full w-full object-cover" aria-hidden="true" />
 }
 
-export function DuckBoard({ students, running, target, onArrival, finish: finishText, label }: {
+export function DuckBoard({ students, running, target, plan, skipped, cue, onArrival, finish: finishText, label }: {
+  plan: ReturnType<typeof import("../round-plan").planRace>; skipped: boolean; cue: (sound: import("../use-game-audio").Cue) => void
   students: FishingStudent[]; running: boolean; target: number
   onArrival: (indexes: number[]) => void; finish: string; label: string
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const skip = useEffectEvent(() => skipped)
+  const play = useEffectEvent(cue)
   const swimmers = useRef<ReturnType<typeof flock> | null>(null)
   const localizedFinish = useEffectEvent(() => finishText)
   useEffect(() => {
@@ -44,7 +47,7 @@ export function DuckBoard({ students, running, target, onArrival, finish: finish
     const paint = () => {
       p.setTransform(scale, 0, 0, scale, 0, 0)
       p.save()
-      p.translate(-left, 0)
+      p.translate(-left, clock > 10 && clock < 13 ? Math.sin(clock * 18) * 1.5 : 0)
       riverArt(p, left, clock, Math.min(1, Math.max(0, (clock - 3) / .35)), localizedFinish(), width)
       const visible = ducks.filter(d => !d.done && d.x >= left - 15 && d.x <= left + width + 15)
       const visualClock = clock + celebration
@@ -55,11 +58,13 @@ export function DuckBoard({ students, running, target, onArrival, finish: finish
           ? (1 - d.swirl / swirlDuration) * Math.PI * 4
           : Math.sin(age * 17) * recoil * .65 + Math.atan2(d.vy, 145) * .35
         const struggle = d.swirl ? Math.sin(visualClock * 32) * 4 : recoil * 9
-        const hop = Math.max(0, 1 - (visualClock - d.releaseAt) / .32) * 12
-        duckArt(p, d.x, d.y, visualClock, d.phase, marbleColor(d.id), 1, rotation, struggle + hop, d.stroke + (d.swirl ? visualClock * 21 : 0))
+        const hop = Math.sin(Math.PI * Math.max(0, Math.min(1, (clock - 3) / .6))) * 21 + Math.max(0, 1 - (visualClock - d.releaseAt) / .32) * 12
+        const waveHeight = (d.x > 1520 && d.x < 2360) ? 6 + 5*Math.sin(visualClock*6+d.phase) : 0
+        duckArt(p, d.x, d.y-waveHeight, visualClock, d.phase, marbleColor(d.id), 1, rotation, struggle + hop, d.stroke + (d.swirl ? visualClock * 21 : 0))
         spray(p, d.x, d.y, age)
         spray(p, d.x, d.y, visualClock - d.releaseAt)
       }
+      lilyPads(p,left,left+width,true)
       for (const result of finished) {
         const d = ducks[result.id]
         const age = visualClock - result.time
@@ -93,7 +98,16 @@ export function DuckBoard({ students, running, target, onArrival, finish: finish
       canvas.height = Math.round(580 * scale)
       paint()
     }
+    let lastImpactSound = -1
+    let beat = -1
     const tick = (now: number) => {
+      if (skip()) return
+      const currentBeat = Math.floor(clock)
+      if (currentBeat !== beat) {
+        beat = currentBeat
+        if (beat < 4 || beat >= 14) play(beat === 3 ? "catch" : "bite")
+        else play(beat % 3 ? "lake" : "quack")
+      }
       const delta = last ? Math.min(.08, (now - last) / 1000) : 0
       last = now
       carry += delta
@@ -103,7 +117,11 @@ export function DuckBoard({ students, running, target, onArrival, finish: finish
         carry -= dt
         clock += dt
         if (clock < 3.35) continue
-        const next = swim(ducks, clock).slice(0, target - selected)
+        const next = swim(ducks, clock, plan.arrivals).slice(0, target - selected)
+        if (clock-lastImpactSound > .5 && ducks.some(d=>d.impactAt===clock && d.x>=left && d.x<=left+width)) {
+          lastImpactSound=clock
+          play("splash")
+        }
         for (const id of next) finished.push({ id, time: clock })
         selected += next.length
         arrived.push(...next)
@@ -112,7 +130,7 @@ export function DuckBoard({ students, running, target, onArrival, finish: finish
       left += (Math.max(0, Math.min(finish + 210 - width, front - width * .64)) - left) * (1 - Math.exp(-delta * 5))
       while (finished.length && clock + celebration - finished[0].time >= 1.55) finished.shift()
       paint()
-      if (arrived.length) onArrival(arrived)
+      if (arrived.length) { play("catch"); onArrival(arrived) }
       if (selected < target || celebration < 1.6) frame = requestAnimationFrame(tick)
     }
     const observer = new ResizeObserver(resize)
@@ -120,6 +138,6 @@ export function DuckBoard({ students, running, target, onArrival, finish: finish
     resize()
     if (running) frame = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(frame); observer.disconnect() }
-  }, [students, running, target, onArrival])
+  }, [students, running, target, plan, onArrival])
   return <div className={track.viewport}><canvas ref={ref} width={840} height={580} role="img" aria-label={label} className="block h-auto w-full rounded-xl" /></div>
 }

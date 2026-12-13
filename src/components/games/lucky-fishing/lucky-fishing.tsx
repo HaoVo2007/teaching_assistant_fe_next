@@ -50,12 +50,12 @@ function FishingTable({ config, copy, screenButton, onSettings }: { screenButton
   const round = useFishingRound(config.students, config.target, fishSpecies.length)
   const { phase } = round
   const lastStudent = round.picked.at(-1)
-  const inProgress = phase === "escaped" || phase === "casting" || phase === "struggle" || phase === "bite" || phase === "reeling"
+  const inProgress = phase === "waiting" || phase === "approach" || phase === "casting" || phase === "struggle" || phase === "bite" || phase === "reeling"
   const soundLabel = round.muted ? copy.soundOn : copy.soundOff
 
   return (
     <main className={styles.game} data-phase={phase}>
-      <OceanScene phase={phase} school={{ students: config.students, remaining: round.remaining, targetId: round.targetId, contact: round.contact }}/>
+      <OceanScene phase={phase} school={{ students: config.students, remaining: round.remaining, targetId: round.targetId }}/>
       <FishingHeader copy={copy}>
         <div className={styles.classStatus}>
           <span><GraduationCap aria-hidden="true"/>{config.className}</span>
@@ -69,17 +69,18 @@ function FishingTable({ config, copy, screenButton, onSettings }: { screenButton
         </div>
       </FishingHeader>
       <div className={styles.table}>
-        {phase === "ready" || inProgress ? (
+        {phase === "ready" || phase === "escaped" || inProgress ? (
           <div className={styles.castControls}>
             <p className={styles.hint} role="status">{copy[phase]}</p>
-            <button className={styles.goldButton} type="button" disabled={inProgress} onClick={round.cast}>
-              <Fish aria-hidden="true"/>{copy.start}
+            <button className={styles.goldButton} type="button" onClick={inProgress ? round.skip : round.cast}>
+              <Fish aria-hidden="true"/>{inProgress ? copy.skip : phase === "escaped" ? copy.next : copy.start}
             </button>
+            <button className={styles.quietButton} onClick={round.finish}>{copy.finish}</button>
           </div>
         ) : null}
         {phase === "caught" && lastStudent ? (
           <div className={styles.resultPlacement}>
-            <FishingResult student={lastStudent} fish={round.fish} complete={round.complete} copy={copy} onNext={round.cast} onFinish={round.finish}/>
+            <FishingResult rank={round.picked.length} student={lastStudent} fish={round.fish} complete={round.complete} copy={copy} onNext={round.cast} onFinish={round.finish}/>
           </div>
         ) : null}
         {phase === "finished" ? (

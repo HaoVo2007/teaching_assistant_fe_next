@@ -250,7 +250,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (!allowed) return null
 
-  if (pathname === "/dashboard/games/lucky-fishing" || pathname === "/dashboard/games/lucky-marble-race" || pathname === "/dashboard/games/lucky-duck-race" || pathname === "/dashboard/games/lucky-ufo" || pathname === "/dashboard/games/dino-chase") return children
+  if ([
+    "/dashboard/games/lucky-fishing",
+    "/dashboard/games/lucky-marble-race",
+    "/dashboard/games/lucky-duck-race",
+    "/dashboard/games/lucky-ufo",
+    "/dashboard/games/dino-chase",
+    "/dashboard/games/hot-potato",
+  ].includes(pathname)) return children
 
   return (
     <div className="flex min-h-svh bg-[#f3faf4]">

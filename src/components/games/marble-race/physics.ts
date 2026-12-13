@@ -1,6 +1,7 @@
+import { pacedPosition } from "../round-plan"
 // Board coordinates are shared by the renderer and the fixed-step simulation.
 export const width = 840
-export const finishY = 2340
+export const finishY = 3280
 export const courseHeight = finishY + 80
 export const step = 1 / 120
 export const bumpers = [
@@ -12,14 +13,20 @@ export const bumpers = [
   [220, 1570, 28], [411, 1570, 28], [606, 1570, 28],
   [125, 1840, 28], [400, 1900, 32], [715, 1840, 28],
   [315, 2165, 20], [550, 2165, 20], [100, 2240, 21], [730, 2240, 21],
+  ...Array.from({length: 21}, (_, i) => [84 + i % 7 * 108 + (Math.floor(i / 7) % 2) * 48, 2300 + Math.floor(i / 7) * 86, 15]),
   [217, 326, 14], [623, 326, 14], [342, 477, 13], [498, 477, 13],
 ]
+export const tunnelCenter = (y: number) => 420 + 160 * Math.sin((y-2580) * Math.PI / 224)
 export const rails = [
   [12, 561, 225, 623], [828, 561, 615, 623], [355, 605, 420, 566], [420, 566, 485, 605],
   [10, 825, 235, 923], [830, 825, 605, 923], [340, 995, 175, 1065], [500, 995, 665, 1065],
   [15, 1275, 235, 1368], [825, 1275, 605, 1368], [310, 1360, 420, 1305], [420, 1305, 530, 1360],
   [15, 1625, 248, 1710], [825, 1625, 592, 1710], [340, 1805, 498, 1745],
   [20, 2000, 218, 2075], [820, 2000, 622, 2075], [340, 2050, 420, 2012], [420, 2012, 500, 2050],
+  ...[-1, 1].flatMap(side => Array.from({length: 16}, (_, i) => {
+    const y = 2580 + i * 28
+    return [tunnelCenter(y) + side * 108, y, tunnelCenter(y+28) + side * 108, y+28]
+  })),
   [15, 200, 135, 242], [220, 246, 114, 290], [14, 298, 119, 340],
   [825, 200, 705, 242], [620, 246, 726, 290], [826, 298, 721, 340],
   [320, 302, 399, 262], [399, 262, 477, 302],
@@ -90,7 +97,7 @@ function rail(b: Marble, ax: number, ay: number, bx: number, by: number, omega =
   hit(b, ax + dx * t, ay + dy * t, 5, .53, -omega * dy * (t - .5), omega * dx * (t - .5))
 }
 
-export function advance(balls: Marble[], time: number, springHits: number[]) {
+export function advance(balls: Marble[], time: number, springHits: number[], arrivalsAt: readonly number[]) {
   const arrivals: { index: number; fraction: number }[] = []
   const previousY = balls.map(b => b.y)
   const head = hammer(time), previousHead = hammer(time - step)
@@ -109,6 +116,10 @@ export function advance(balls: Marble[], time: number, springHits: number[]) {
     const sticky = mud.some(([x, y]) => ((b.x - x) / 62) ** 2 + ((b.y - y) / 31) ** 2 < 1)
     b.vx *= sticky ? .972 : .999
     b.vy = Math.min(375, b.vy + 270 * step) * (sticky ? .972 : 1)
+    if (b.y > 2500 && b.y < 3030) {
+      const center = tunnelCenter(Math.max(2580,b.y))
+      b.vx += (center - b.x) * step * 8
+    }
     b.x += b.vx * step
     b.y += b.vy * step
     for (const [x, y, r] of bumpers) hit(b, x, y, r, 1.08)
@@ -176,7 +187,9 @@ export function advance(balls: Marble[], time: number, springHits: number[]) {
     }
   }
   for (const b of balls) {
-    if (b.finished || b.y + b.radius < finishY) continue
+    if (b.finished) continue
+    b.y = pacedPosition(b.y, 64, finishY - b.radius, time, arrivalsAt[b.index])
+    if (time < arrivalsAt[b.index]) continue
     b.finished = true
     const before = previousY[b.index]
     arrivals.push({ index: b.index, fraction: (finishY - b.radius - before) / Math.max(.001, b.y - before) })

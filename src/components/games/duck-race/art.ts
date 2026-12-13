@@ -71,6 +71,19 @@ export function spray(p: Pen, x: number, y: number, age: number, confetti = fals
   p.restore()
 }
 
+export function lilyPads(p: Pen, left: number, right: number, foreground: boolean) {
+  for (const [x, y] of lilies) {
+    if (x < left-30 || x > right+30 || (y >= 320) !== foreground) continue
+    p.save()
+    p.translate(x, y)
+    ink(p, "M-25 2 Q-8 -24 8 -10 Q22 -22 25 4 Q4 18 -25 2Z", shade(p, -24, 18, "#8fd47a", "#59af62", "#2f6e3c"), "#2f5a36", 1)
+    line(p, -14, -12, 0, 0, "#a6dd83", 2)
+    for (let i = 0; i < 5; i++) oval(p, -9 + Math.cos(i * 1.26) * 5, -6 + Math.sin(i * 1.26) * 5, 4, 3, "#ffe0e9", i)
+    oval(p, -9, -6, 3, 3, "#ffc54f")
+    p.restore()
+  }
+}
+
 export function riverArt(p: Pen, left: number, t: number, release: number, finishLabel: string, width = 840) {
   const right = left + width
   const sky = p.createLinearGradient(0, 0, 0, 90)
@@ -100,6 +113,7 @@ export function riverArt(p: Pen, left: number, t: number, release: number, finis
       p.restore()
     }
   }
+  lilyPads(p,left,right,false)
   for (const [x, y] of rapids) {
     oval(p, x, y, 110, 58, glow(p, x, y - 12, 110, "#9ff0ee88", "#33bfce66", "#1a7a8888"))
     for (let i = 0; i < 6; i++) {
@@ -107,15 +121,6 @@ export function riverArt(p: Pen, left: number, t: number, release: number, finis
       line(p, xx, yy, xx + 12, yy - 7, "#e2fff5", 3)
       line(p, xx + 12, yy - 7, xx + 4, yy - 9, "#e2fff5", 3)
     }
-  }
-  for (const [x, y] of lilies) {
-    p.save()
-    p.translate(x, y)
-    ink(p, "M-25 2 Q-8 -24 8 -10 Q22 -22 25 4 Q4 18 -25 2Z", shade(p, -24, 18, "#8fd47a", "#59af62", "#2f6e3c"), "#2f5a36", 1)
-    line(p, -14, -12, 0, 0, "#a6dd83", 2)
-    for (let i = 0; i < 5; i++) oval(p, -9 + Math.cos(i * 1.26) * 5, -6 + Math.sin(i * 1.26) * 5, 4, 3, "#ffe0e9", i)
-    oval(p, -9, -6, 3, 3, "#ffc54f")
-    p.restore()
   }
   for (const [x, y] of pools) {
     oval(p, x, y, 44, 41, glow(p, x, y - 8, 44, "#8eeaf0", "#239db9", "#155e72"))

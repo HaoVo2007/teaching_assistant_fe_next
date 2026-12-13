@@ -1,14 +1,15 @@
+import { pacedPosition } from "../round-plan"
 // Distances are river coordinates. The renderer samples the same moving obstacles as the swimmers.
 export const finish = 3360
 export const dt = 1 / 60
 export const bankTop = 69
 export const bankBottom = 510
 export const rapids = [[400, 180], [1550, 420], [2860, 210]]
-export const lilies = [[590, 335], [655, 278], [690, 370], [1740, 215], [1825, 280], [2920, 390]]
+export const lilies = [[590, 335], [655, 278], [690, 370], [1740, 215], [1825, 280], [2920, 390], [530, 190], [645, 145], [740, 403], [822, 320]]
 export const pools = [[1050, 376], [2340, 162]]
 export const jets = [[1280, 170], [1860, 414], [2720, 310]]
 export const wheels = [[830, 225], [2180, 355]]
-export const gates = [1460, 2620]
+export const gates = [1460, 2750, 3000]
 export const startGate = 195
 export const gateOpen = (x: number, time: number) => Math.max(0, Math.min(1, (Math.sin(time * 1.8 + x) + .26) * 2.8))
 export const jetOn = (x: number, time: number) => Math.sin(time * 2.4 + x) > -.1
@@ -49,7 +50,7 @@ function deflect(d: Duck, x: number, y: number, radius: number, push = 70) {
   return true
 }
 
-export function swim(ducks: Duck[], t: number) {
+export function swim(ducks: Duck[], t: number, arrivalsAt: readonly number[]) {
   const wood = logs(t)
   const crossings: { id: number; fraction: number }[] = []
   const before = ducks.map(d => d.x)
@@ -71,7 +72,7 @@ export function swim(ducks: Duck[], t: number) {
       continue
     }
     if (t >= d.turnAt) {
-      d.pace = 75 + Math.random() * 61
+      d.pace = 146 + Math.random() * 74
       d.turnAt = t + 1 + Math.random() * 1.8
     }
     const current = rapids.some(([x, y]) => ((d.x - x) / 110) ** 2 + ((d.y - y) / 58) ** 2 < 1)
@@ -134,7 +135,8 @@ export function swim(ducks: Duck[], t: number) {
   }
   for (const d of ducks) {
     d.y = Math.max(bankTop, Math.min(bankBottom, d.y))
-    if (!d.done && d.x >= finish) {
+    if (!d.done) d.x = pacedPosition(d.x, 130, finish, t, arrivalsAt[d.id])
+    if (!d.done && t >= arrivalsAt[d.id]) {
       d.done = true
       crossings.push({ id: d.id, fraction: (finish - before[d.id]) / (d.x - before[d.id]) })
     }

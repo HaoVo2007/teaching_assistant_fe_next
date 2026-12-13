@@ -19,6 +19,24 @@ export function placeTag(x: number, y: number, radius: number, measured: number,
       }
     }
   }
+  // A packed starting grid can exhaust every column directly above a racer.
+  // Search free horizontal intervals, starting with the rows nearest its head.
+  const rows = Math.floor((area.height - 6) / (h + 4))
+  const nearest = Math.max(0, Math.min(rows - 1, Math.round((y-radius-h)/(h+4))))
+  for (let distance = 0; distance < rows; distance++) {
+    for (const row of distance ? [nearest-distance, nearest+distance] : [nearest]) {
+      if (row < 0 || row >= rows) continue
+      const top = 3 + row * (h + 4)
+      const blocked = occupied.filter(r => top < r.y+r.h+3 && top+h+3 > r.y).sort((a,b)=>a.x-b.x)
+      let left = 4
+      for (const block of blocked) {
+        if (left+w+3 <= block.x) break
+        left = Math.max(left, block.x+block.w+3)
+      }
+      if (left+w <= area.width-4) return {x:left,y:top,w,h}
+    }
+  }
+
 }
 
 export function drawTags(p: CanvasRenderingContext2D, tags: NameTag[]) {

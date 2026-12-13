@@ -21,8 +21,13 @@ function citizen(p:Pen,i:number,t:number,up:boolean,strain:boolean) {
 }
 export function drawCity(p:Pen,m:Mission) {
   const t=m.time,a=m.age,phase=m.phase
-  const dark=phase==="city"?0:phase==="blackout"?Math.min(1,a/2):1
+  const dark=phase==="city"?.52:phase==="blackout"?.52+.48*Math.min(1,a/2):1
   p.save()
+  if (phase==="beamUp") {
+    const zoom = 1 + .11 * Math.min(1,a)
+    p.translate(m.ship*(1-zoom),145*(1-zoom))
+    p.scale(zoom,zoom)
+  }
   if(phase==="blackout") p.translate(Math.sin(a*25)*2*(1-dark),0)
   const sky=p.createLinearGradient(0,0,0,360)
   sky.addColorStop(0,"#62cffa");sky.addColorStop(1,"#f9e7ce")
@@ -31,6 +36,7 @@ export function drawCity(p:Pen,m:Mission) {
   for(let i=0;i<8;i++) oval(p,(i*139+t*4)%1080-50,56+i%3*34,45,12,"#fff9")
   p.fillStyle=`rgba(35,23,81,${dark*.94})`;p.fillRect(-3,0,966,360)
   for(let i=0;i<43;i++) oval(p,i*71%960,i*37%170,1.4,1.4,`rgba(255,248,194,${dark})`)
+  oval(p,735,68,24,24,"#fff4c0")
   for(let i=0;i<15;i++){
     const x=i*71-18,h=72+i*47%107,y=315-h
     box(p,x,y,63,h+5,10,paint[i%5])
@@ -66,6 +72,12 @@ export function drawCity(p:Pen,m:Mission) {
     const light=p.createLinearGradient(0,shipY,0,by)
     light.addColorStop(0,"#ceffbecc");light.addColorStop(1,struggle?"#97ffb870":"#b2fff640")
     p.fillStyle=light;p.beginPath();p.moveTo(m.ship-10,shipY);p.lineTo(bx-39,by);p.lineTo(bx+39,by);p.lineTo(m.ship+10,shipY);p.fill()
+    if(phase!=="scan") {
+      for(let j=0;j<18;j++){
+        const h = (j/18 + t*.42)%1
+        oval(p,bx+(m.ship-bx)*h+Math.sin(j*17+t*3)*26*(1-h),by+(shipY-by)*h,2,3,"#dcffd7")
+      }
+    }
     for(let j=0;j<6;j++){
       const k=1-(t* (struggle?1:.55)+j/6)%1
       p.strokeStyle="#c7ffceb5";p.lineWidth=2;p.beginPath()
@@ -76,7 +88,7 @@ export function drawCity(p:Pen,m:Mission) {
   for(const [i,c] of m.people.entries()){
     // Decorative passers-by duck behind the shopfronts as the saucer approaches.
     if(c.hidden || (!c.name && i%4===0 && active && a>.6 && Math.sin(t*.7+i)>.1))continue
-    const focused=i===m.focus
+    const focused=i===m.focus && !["city","scan","blackout","arrival"].includes(phase)
     let lift=0
     if(focused){
       if(phase==="lift")lift=.4*Math.min(1,a/1.3)

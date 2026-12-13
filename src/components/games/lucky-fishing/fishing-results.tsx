@@ -6,8 +6,8 @@ import { Fish } from "./fish"
 import type { FishingStudent } from "./use-fishing-round"
 import styles from "./fishing.module.css"
 
-export function FishingResult({ student, fish, complete, copy, onNext, onFinish }: {
-  student: FishingStudent; fish: number; complete: boolean; copy: FishingCopy; onNext: () => void; onFinish: () => void
+export function FishingResult({ rank, student, fish, complete, copy, onNext, onFinish }: {
+  rank: number; student: FishingStudent; fish: number; complete: boolean; copy: FishingCopy; onNext: () => void; onFinish: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const reduced = useReducedMotion()
@@ -20,7 +20,7 @@ export function FishingResult({ student, fish, complete, copy, onNext, onFinish 
         <Sparkles className={styles.prizeStar} aria-hidden="true"/><Sparkles className={styles.prizeStar} aria-hidden="true"/>
         <motion.div initial={reduced ? false : { scale: .45, rotate: -15 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 280, damping: 14 }}><Fish species={fish}/></motion.div>
       </div>
-      <p className={styles.resultLabel}>{copy.selected}</p>
+      <p className={styles.resultLabel}>{copy.selected} · #{rank}</p>
       <h3 ref={heading} tabIndex={-1} className={styles.studentName}>{student.name}</h3>
       {student.code ? <span className={styles.studentCode}>{student.code}</span> : null}
       {complete ? <p className={styles.completeNotice}>{copy.done}</p> : null}

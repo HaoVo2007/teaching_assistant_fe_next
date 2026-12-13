@@ -32,10 +32,11 @@ async function getFishingClasses(signal: AbortSignal) {
   return [...options.values()]
 }
 
-export function FishingSetup({ initial, onStart, game = "fishing" }: { game?: "fishing" | "race" | "ufo" | "dino"; initial?: FishingSetupValues; onStart: (config: FishingSetupValues) => void }) {
+export function FishingSetup({ initial, onStart, game = "fishing" }: { game?: "fishing" | "race" | "ufo" | "dino" | "potato"; initial?: FishingSetupValues; onStart: (config: FishingSetupValues) => void }) {
   const { locale } = useLanguage()
   const copy = gamesCopy[locale]
   const [heading, enterLabel] = {
+    potato: [copy.potatoSetup, copy.potatoEnter],
     fishing: [copy.setup, copy.enter], race: [copy.raceSetup, copy.enterRace],
     ufo: [copy.ufoSetup, copy.ufoEnter], dino: [copy.dinoSetup, copy.dinoEnter],
   }[game]

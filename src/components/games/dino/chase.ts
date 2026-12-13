@@ -1,8 +1,9 @@
-export type Phase = "ready" | "explore" | "roar" | "run" | "pounce" | "chew" | "caught" | "summary"
+import { planAttempt } from "../round-plan"
+export type Phase = "ready" | "explore" | "roar" | "run" | "pounce" | "hold" | "caught" | "escape" | "retry" | "summary"
 export type Action = "jog" | "jump" | "trip" | "dodge" | "slip"
 export function expedition(count: number, quota: number) {
   return {
-    phase: "ready" as Phase, age: 0, time: 0, distance: 0, quota,
+    phase: "ready" as Phase, age: 0, time: 0, distance: 0, quota: Math.min(count, quota), retries: 0, outcome: "SUCCESS" as "SUCCESS" | "RETRY",
     runners: Array.from({length:count}, (_,id) => ({
       id, x: 275+(id*157)%580, y: 275+(id*67)%193, rhythm: Math.random()*6.28,
       action: "jog" as Action, reaction: 0, lastObstacle: -1, captured: false,
@@ -13,15 +14,18 @@ export function expedition(count: number, quota: number) {
 export type Chase = ReturnType<typeof expedition>
 export function start(scene: Chase) {
   if(scene.phase==="ready") scene.phase="explore"
-  else if(scene.phase==="caught" && scene.picked.length<scene.quota) scene.phase="run"
+  else if((scene.phase==="caught" || scene.phase==="retry") && scene.picked.length<scene.quota) scene.phase="run"
   else return
+  const plan = planAttempt(scene.runners.filter(r => !r.captured), scene.retries)
+  scene.focus = plan.student.id
+  scene.outcome = plan.outcome
   scene.age=0
 }
 export function obstacles(distance: number) {
   const first=Math.max(0,Math.floor((distance-850)/350))
   return Array.from({length:4},(_,n)=>{
     const id=first+n
-    return {id, type:id%3, x:1000+id*350-distance, y:290+id*71%150}
+    return {id, type:id%4, x:1000+id*350-distance, y:290+id*71%150}
   })
 }
 export function advance(s: Chase, dt: number) {
@@ -38,7 +42,7 @@ export function advance(s: Chase, dt: number) {
       for(const o of objects){
         if(o.id===r.lastObstacle || Math.abs(o.x-r.x)>31 || Math.abs(o.y-r.y)>45)continue
         r.lastObstacle=o.id
-        r.action=o.type===0?(Math.random()<.25?"trip":"jump"):o.type===1?"dodge":"slip"
+        r.action=o.type===0?(Math.random()<.25?"trip":"jump"):o.type===1?"dodge":o.type===2?"slip":"jump"
         r.reaction=1
       }
     }
@@ -54,16 +58,41 @@ export function advance(s: Chase, dt: number) {
     s.rexY+=(decoy.y-s.rexY)*dt
     s.zoom+=(1-s.zoom)*dt*4
     if(s.age>=7){
-      s.focus=available[Math.floor(Math.random()*available.length)].id
+      s.runners[s.focus].reaction=1
+      s.runners[s.focus].action="jump"
       s.phase="pounce";s.age=0
     }
   }else if(s.phase==="pounce"){
     const r=s.runners[s.focus]
+    if (s.age > 1 && s.age < 1.65) {
+      r.x = Math.min(898, r.x + dt * 155)
+      r.action = "jump"
+      r.reaction = 1 - (s.age - 1) / .65
+    }
     s.rexX+=(r.x-81-s.rexX)*Math.min(1,dt*(1.6+s.age*2))
     s.rexY+=(r.y+60-s.rexY)*Math.min(1,dt*4)
     s.zoom+=(1.32-s.zoom)*dt*1.8
-    if(s.age>=2 && Math.abs(s.rexX+81-r.x)<5 && Math.abs(s.rexY-60-r.y)<5){
-      r.captured=true;s.picked.push(r.id);s.phase="chew";s.age=0
+    if(s.age >= 2.9) {
+      s.phase = s.outcome === "SUCCESS" ? "hold" : "escape"
+      s.age = 0
     }
-  }else if(s.phase==="chew" && s.age>=1.35){s.phase="caught";s.age=0}
+  } else if (s.phase === "hold" && s.age >= 1 || s.phase === "escape" && s.age >= 1.2) settleChase(s)
+}
+
+export function settleChase(s: Chase) {
+  if (!["explore","roar","run","pounce","hold","escape"].includes(s.phase)) return
+  s.age = 0
+  if (s.outcome === "RETRY") {
+    s.retries++
+    s.phase = "retry"
+  } else {
+    s.retries = 0
+    s.runners[s.focus].captured = true
+    s.picked.push(s.focus)
+    s.phase = "caught"
+  }
+}
+
+export function endChase(s: Chase) {
+  s.phase = "summary"
 }

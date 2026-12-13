@@ -10,7 +10,7 @@ import { FishingSetup, type FishingSetupValues } from "../lucky-fishing/fishing-
 import styles from "../lucky-fishing/fishing.module.css"
 import track from "../marble-race/race.module.css"
 import { useGameFullscreen } from "../use-game-fullscreen"
-import { advance, expedition, start, type Phase } from "./chase"
+import { advance, endChase, expedition, start, settleChase, type Phase } from "./chase"
 import { drawValley } from "./art"
 import valley from "./valley.module.css"
 
@@ -36,6 +36,19 @@ function sound(ctx: AudioContext, roar: boolean, close: boolean) {
   gain.gain.exponentialRampToValueAtTime(close?.13:.065,now+.025)
   gain.gain.exponentialRampToValueAtTime(.001,now+duration)
   osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+duration+.01)
+}
+
+function victory(ctx: AudioContext) {
+  for (const [i,hz] of [523,659,784,1047].entries()) {
+    const start = ctx.currentTime+i*.105
+    const note = ctx.createOscillator(), gain = ctx.createGain()
+    note.frequency.value = hz
+    gain.gain.setValueAtTime(.001,start)
+    gain.gain.exponentialRampToValueAtTime(.08,start+.02)
+    gain.gain.exponentialRampToValueAtTime(.001,start+.25)
+    note.connect(gain).connect(ctx.destination)
+    note.start(start);note.stop(start+.26)
+  }
 }
 
 export default function DinoGame(){
@@ -71,6 +84,10 @@ function Round({config,copy,mute,replay,settings}:{config:FishingSetupValues;cop
     }
     start(scene);setPhase(scene.phase)
   }
+  useEffect(()=>{
+    const context = audio.current
+    if (context) void (mute ? context.suspend() : context.resume()).catch(()=>{})
+  },[mute])
   useEffect(()=>()=>{void audio.current?.close().catch(()=>{});audio.current=null},[])
   useEffect(()=>{
     const ctx=ref.current?.getContext("2d")
@@ -82,8 +99,11 @@ function Round({config,copy,mute,replay,settings}:{config:FishingSetupValues;cop
       const old=scene.phase
       advance(scene,last?Math.min(.065,(now-last)/1000):0)
       last=now
-      if(old!==scene.phase)setPhase(scene.phase)
-      if(!mute && audio.current && ["roar","run","pounce","chew"].includes(scene.phase) && scene.time>=nextBeat){
+      if(old!==scene.phase) {
+        setPhase(scene.phase)
+        if(scene.phase==="caught" && audio.current && !mute) victory(audio.current)
+      }
+      if(!mute && audio.current && ["roar","run","pounce","hold"].includes(scene.phase) && scene.time>=nextBeat){
         sound(audio.current,scene.phase==="roar"&&scene.age>1.7,scene.phase==="pounce")
         nextBeat=scene.time+(scene.phase==="pounce"?.28:.6)
       }
@@ -94,9 +114,12 @@ function Round({config,copy,mute,replay,settings}:{config:FishingSetupValues;cop
     return ()=>{ cancelAnimationFrame(frame); disconnect() }
   },[config.students,scene,mute])
   const complete=scene.picked.length>=config.target
-  const summary=()=>setPhase("summary")
+  const summary=()=>{endChase(scene);setPhase("summary")}
   return <div className={track.layout}><section className={track.board}>
     <div className={track.actions}>
+      {!["ready","caught","summary","retry"].includes(phase) && <button className={styles.blueButton} onClick={()=>{settleChase(scene);setPhase(scene.phase)}}>{copy.skip}</button>}
+      {phase==="retry" && <><strong role="status">{copy.dinoEscaped}</strong><button className={styles.blueButton} onClick={launch}>{copy.dinoNext}</button></>}
+      {!["caught","summary","ready"].includes(phase) && <button className={styles.quietButton} onClick={summary}>{copy.finish}</button>}
       {phase==="ready" && <button className={styles.goldButton} onClick={launch}><Compass/>{copy.dinoStart}</button>}
       {phase==="caught" && <>{!complete && <button className={styles.blueButton} onClick={launch}>{copy.dinoNext}</button>}<button className={styles.greenButton} onClick={summary}>{copy.finish}</button></>}
       {phase==="summary" && <button className={styles.blueButton} onClick={replay}><RotateCcw/>{copy.replay}</button>}
