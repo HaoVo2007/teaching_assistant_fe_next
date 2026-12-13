@@ -8,6 +8,23 @@ export function getToken() {
     return localStorage.getItem(TOKEN_KEY)
 }
 
+function isTokenExpired(token: string) {
+    const parts = token.split(".")
+    if (parts.length < 2) return false
+    try {
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number }
+        if (typeof payload.exp !== "number") return false
+        return payload.exp * 1000 <= Date.now()
+    } catch {
+        return false
+    }
+}
+
+export function hasValidToken() {
+    const token = getToken()
+    return Boolean(token && !isTokenExpired(token))
+}
+
 export function setToken(token: string) {
     localStorage.setItem(TOKEN_KEY, token)
 }

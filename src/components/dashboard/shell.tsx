@@ -15,13 +15,15 @@ import {
   UserRound,
 } from "lucide-react"
 import Image from "next/image"
+import { useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { LanguageSwitch } from "@/components/language-switch"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { clearToken } from "@/lib/api/auth"
+import { clearToken, hasValidToken } from "@/lib/api/auth"
+import { ApiRequestError } from "@/lib/api/errors"
 import { useLanguage } from "@/lib/i18n/language"
 import { cn } from "@/lib/utils"
 
@@ -203,10 +205,50 @@ function Crumb() {
   )
 }
 
+function isUnauthorized(error: unknown) {
+  return error instanceof ApiRequestError && error.code === "UNAUTHORIZED"
+}
+
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage()
   const pathname = usePathname()
+  const router = useRouter()
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [allowed, setAllowed] = useState(false)
+
+  useEffect(() => {
+    function sendToLogin() {
+      clearToken()
+      queryClient.clear()
+      router.replace("/login")
+    }
+
+    if (!hasValidToken()) {
+      sendToLogin()
+      return
+    }
+
+    setAllowed(true)
+
+    const queries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && isUnauthorized(event.query.state.error)) sendToLogin()
+    })
+    const mutations = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === "updated" && isUnauthorized(event.mutation.state.error)) sendToLogin()
+    })
+    function onStorage(event: StorageEvent) {
+      if (event.key === "token" && !hasValidToken()) sendToLogin()
+    }
+    window.addEventListener("storage", onStorage)
+    return () => {
+      queries()
+      mutations()
+      window.removeEventListener("storage", onStorage)
+    }
+  }, [queryClient, router])
+
+  if (!allowed) return null
 
   if (pathname === "/dashboard/games/lucky-fishing" || pathname === "/dashboard/games/lucky-marble-race" || pathname === "/dashboard/games/lucky-duck-race" || pathname === "/dashboard/games/lucky-ufo" || pathname === "/dashboard/games/dino-chase") return children
 

@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Lock, Mail } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -11,7 +12,7 @@ import { LanguageSwitch } from "@/components/language-switch"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { login, setToken } from "@/lib/api/auth"
+import { clearToken, hasValidToken, login, setToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import { dictionaries, translateError, type Locale } from "@/lib/i18n/dictionaries"
 import { useLanguage } from "@/lib/i18n/language"
@@ -28,6 +29,19 @@ type LoginForm = z.infer<ReturnType<typeof createLoginSchema>>
 
 export default function LoginPage() {
   const { locale } = useLanguage()
+  const router = useRouter()
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    if (hasValidToken()) {
+      router.replace("/dashboard")
+      return
+    }
+    clearToken()
+    setReady(true)
+  }, [router])
+
+  if (!ready) return null
 
   return (
     <main
