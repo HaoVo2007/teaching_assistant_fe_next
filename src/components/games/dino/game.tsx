@@ -13,7 +13,7 @@ import track from "../marble-race/race.module.css"
 import { useGameFullscreen } from "../use-game-fullscreen"
 import { advance, endChase, expedition, start, settleChase, type Phase } from "./chase"
 import { GameDialogue, type DialogueLine } from "../game-dialogue"
-import { drawValley } from "./art"
+import { valleyPainter } from "./art"
 import valley from "./valley.module.css"
 
 const dialogue = {
@@ -63,7 +63,7 @@ function Round({config,copy,audio,replay,settings}:{config:FishingSetupValues;co
     if(!ctx)return
     const disconnect=fitStage(ctx)
     let frame=0,last=0,nextBeat=0,foot=0
-    const names=config.students.map(s=>s.name)
+    const drawValley = valleyPainter(ctx, config.students.map(student => student.name))
     const render=(now:number)=>{
       const old=scene.phase
       advance(scene,last?Math.min(.065,(now-last)/1000):0)
@@ -79,7 +79,7 @@ function Round({config,copy,audio,replay,settings}:{config:FishingSetupValues;co
         play(++foot%3===0 && scene.phase!=="explore" ? "stomp" : foot%2 ? "left" : "right")
         nextBeat=scene.time+(sprint?.24:scene.phase==="explore"?.76:.48)
       }
-      drawValley(ctx,scene,names)
+      drawValley(scene)
       frame=requestAnimationFrame(render)
     }
     frame=requestAnimationFrame(render)

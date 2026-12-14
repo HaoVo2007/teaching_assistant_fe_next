@@ -2,36 +2,69 @@ import { ApiRequestError } from "./errors";
 import { ApiResponse } from "./types";
 
 const TOKEN_KEY = "token"
+const TOKEN_CHANGE_EVENT = "teaching-assistant:token-change"
 
 export function getToken() {
     if (typeof window === "undefined") return null
     return localStorage.getItem(TOKEN_KEY)
 }
 
-function isTokenExpired(token: string) {
-    const parts = token.split(".")
-    if (parts.length < 2) return false
+type TokenClaims = { exp?: number; username?: string; email?: string }
+
+function readClaims(token: string): TokenClaims | undefined {
+    const payload = token.split(".")[1]
+    if (!payload) return
     try {
-        const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number }
-        if (typeof payload.exp !== "number") return false
-        return payload.exp * 1000 <= Date.now()
+        const binary = atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+        return JSON.parse(new TextDecoder().decode(bytes)) as TokenClaims
     } catch {
-        return false
+        return
     }
 }
 
-export function hasValidToken() {
+function isTokenExpired(token: string) {
+    const expiresAt = readClaims(token)?.exp
+    return typeof expiresAt !== "number" || expiresAt * 1000 <= Date.now()
+}
+
+export function getAccountName(token: string | null) {
+    const claims = token ? readClaims(token) : undefined
+    const username = typeof claims?.username === "string" ? claims.username.trim() : ""
+    const email = typeof claims?.email === "string" ? claims.email.trim() : ""
+    return username || email
+}
+
+export function subscribeToToken(callback: () => void) {
+    function onStorage(event: StorageEvent) {
+        if (event.key === TOKEN_KEY || event.key === null) callback()
+    }
+    window.addEventListener("storage", onStorage)
+    window.addEventListener(TOKEN_CHANGE_EVENT, callback)
+    return () => {
+        window.removeEventListener("storage", onStorage)
+        window.removeEventListener(TOKEN_CHANGE_EVENT, callback)
+    }
+}
+
+export function getValidToken() {
     const token = getToken()
-    return Boolean(token && !isTokenExpired(token))
+    return token && !isTokenExpired(token) ? token : null
+}
+
+export function hasValidToken() {
+    return getValidToken() !== null
 }
 
 export function setToken(token: string) {
     localStorage.setItem(TOKEN_KEY, token)
+    window.dispatchEvent(new Event(TOKEN_CHANGE_EVENT))
 }
 
 export function clearToken() {
-    if (typeof window === "undefined") return
+    if (getToken() === null) return
     localStorage.removeItem(TOKEN_KEY)
+    window.dispatchEvent(new Event(TOKEN_CHANGE_EVENT))
 }
 
 export type LoginRequest = {

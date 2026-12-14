@@ -69,8 +69,10 @@ export function advance(s: Chase, dt: number) {
     const decoy=s.phase==="search" ? s.runners[s.focus] : available[Math.floor(s.age/1.8)%available.length]
     s.rexX+=(Math.min(370,decoy.x-125)-s.rexX)*dt*1.5
     s.rexY+=(decoy.y-s.rexY)*dt
-    s.zoom+=(1-s.zoom)*dt*4
-    if(s.age >= (s.phase === "search" ? 2.55 : 7)){
+    const engageAt = s.phase === "search" ? 2.55 : 7
+    const focus = Math.max(0, Math.min(1, (s.age - engageAt + 1.1) / 1.1))
+    s.zoom += (1 + focus * .12 - s.zoom) * Math.min(1, dt * 4)
+    if(s.age >= engageAt){
       s.runners[s.focus].reaction=1
       s.runners[s.focus].action="jump"
       s.phase="pounce";s.age=0
@@ -84,7 +86,7 @@ export function advance(s: Chase, dt: number) {
     }
     s.rexX+=(r.x-81-s.rexX)*Math.min(1,dt*(1.6+s.age*2))
     s.rexY+=(r.y+60-s.rexY)*Math.min(1,dt*4)
-    s.zoom+=(1.32-s.zoom)*dt*1.8
+    s.zoom+=(1.15-s.zoom)*dt*1.8
     if (s.age >= 2.9) {
       s.phase = s.nextFocus >= 0 ? "escape" : "hold"
       s.escapeFromX = r.x

@@ -1,6 +1,7 @@
 import { drawPerson, ink, shade } from "../cartoon-art"
 import { obstacles, type Chase } from "./chase"
-import { drawTags, placeTag, tagFont, type NameTag } from "../marble-race/name-labels"
+import { frameChase } from "../chase-camera"
+import { movingNameTags } from "../moving-name-tags"
 
 type Pen=CanvasRenderingContext2D
 const colors=["#f08064","#7594da","#c079b0","#379f94","#e3a538","#9075b9"]
@@ -55,15 +56,23 @@ function rex(p:Pen,s:Chase){
   ink(p,"M16 -71 Q24 -76 27 -64 L38 -63 Q42 -68 44 -64 Q48 -57 38 -55 L24 -55 Q18 -56 16 -62Z","#80ba86",outline,2)
   p.restore()
 }
-export function drawValley(p:Pen,s:Chase,names:string[]){
+export function valleyPainter(p: Pen, names: string[]) {
+  const paintTags = movingNameTags(p, names, { connectors: false })
+  return (scene: Chase) => drawValley(p, scene, paintTags)
+}
+
+function drawValley(p: Pen, s: Chase, paintTags: ReturnType<typeof movingNameTags>) {
   const t=s.time,d=s.distance
   const erupt=s.phase==="roar" || (s.phase==="run" && s.age>5 && s.age<6.5)
   p.save()
   const shake=erupt||s.phase==="hold"&&s.age<.3 ? Math.sin(t*27)*2:0
-  const center=s.focus>=0?s.runners[s.focus]:{x:480,y:270}
-  const cx=Math.min(960*(s.zoom-1),Math.max(0,center.x*(s.zoom-1)))
-  const cy=center.y*(s.zoom-1)
-  p.translate(-cx,shake-cy);p.scale(s.zoom,s.zoom)
+  const focus = s.runners[s.focus]
+  const aiming = !!focus && !focus.captured && !focus.escaped && s.zoom > 1.035 &&
+    (s.phase === "run" || s.phase === "pounce" || s.phase === "escape" || s.phase === "hold" || s.phase === "search")
+  const camera = frameChase(s.zoom, { x: s.rexX + 36, y: s.rexY }, focus ?? { x: 480, y: 270 }, Math.min(1, (s.zoom - 1) / .11))
+  const offsetY = camera.y + shake
+  p.translate(camera.x, offsetY)
+  p.scale(s.zoom, s.zoom)
   const sky=p.createLinearGradient(0,0,0,540)
   sky.addColorStop(0,"#6bc9ea");sky.addColorStop(.48,"#ffedc5");sky.addColorStop(1,"#9ed776")
   p.fillStyle=sky;p.fillRect(-5,-5,970,550)
@@ -110,7 +119,7 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
     if(i%3===1){oval(p,x+34,494,7,10,"#fff0bc");oval(p,x+36,491,2,3,"#ba9673")}
   }
   if(s.phase!=="ready"&&s.phase!=="explore")rex(p,s)
-  const tags:NameTag[]=[]
+  const tags: Parameters<typeof paintTags>[0] = []
   for(const r of s.runners){
     if(r.captured || r.escaped)continue
     const explore=s.phase==="ready"||s.phase==="explore"
@@ -130,6 +139,8 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
         oval(p,x-6-age*21,r.y-age*8,1+age*2,1.5,r.action==="slip"?"#91653f":"#fff2c399")
       }
     }
+    const highlighted = aiming && r.id === s.focus
+    if (highlighted) oval(p, x, y - 14, 29, 30, "#fff1a555")
     oval(p,x,r.y+3,10,3,"#63563440")
     p.save();p.translate(x,y)
     p.rotate(r.action==="slip"?-.6*react:r.action==="trip"?.92*react:explore&&r.id%4===1?.2*(1+wave):.1)
@@ -138,17 +149,16 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
     const startled=s.phase==="pounce" && r.id===s.focus
     drawPerson(p,r.id,color,wave,startled?-1:1,startled,r.action==="trip"?react*20:0)
     p.restore()
-    p.font=tagFont
-    const text=names[r.id]
-    if(text && x < 960){
-      const rect=placeTag(x,y-24,19,p.measureText(text).width,tags,{width:960,height:540})
-      if(rect)tags.push({...rect,text,color})
+    const tagX = x * s.zoom + camera.x
+    const tagY = y * s.zoom + offsetY
+    if (tagX >= 0 && tagX <= 960 && tagY >= 0 && tagY <= 540) {
+      tags.push({ index: r.id, x: tagX, y: tagY, scale: s.zoom * 1.65, priority: highlighted, highlighted })
     }
   }
-  drawTags(p,tags)
   if(s.phase==="hold")for(let i=0;i<12;i++){
     const k=Math.min(1,s.age)
     oval(p,s.rexX+50+Math.sin(i*2)*k*70,s.rexY-32-Math.sin(k*3)*40+i%3*8,5+k*3,4,"#f8dda999")
   }
   p.restore()
+  paintTags(tags)
 }

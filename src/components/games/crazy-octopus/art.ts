@@ -1,5 +1,6 @@
 import { glow, ink, shade } from "../cartoon-art"
 import { ease, mix } from "../round-plan"
+import { frameChase } from "../chase-camera"
 import { movingNameTags } from "../moving-name-tags"
 import { drawDiver } from "./diver"
 import { beats, diverHomes, revealPoint, pulse, sampleDiver, tween, type Attempt, type Point } from "./round"
@@ -230,7 +231,7 @@ function gripTip(p: Pen, at: Point, size: number, release: number) {
 
 export function octopusPainter(p: Pen, roster: number[], names: string[]) {
   const homes = diverHomes(roster.length)
-  const paintTags = movingNameTags(p, names)
+  const paintTags = movingNameTags(p, names, { connectors: false })
   const diverSize = roster.length > 28 ? .9 : roster.length > 14 ? 1.05 : 1.2
 
   return (plan: Attempt | null, time: number, celebration = 0) => {
@@ -246,14 +247,19 @@ export function octopusPainter(p: Pen, roster: number[], names: string[]) {
     const divers = homes.map((home, index) => sampleDiver(home, index, time, plan))
     const target = plan ? divers[plan.target] : undefined
     const escapee = miss ? divers[miss.diver] : undefined
-    const active = final && time >= final.refocus ? target : escapee
+    const finalAim = !!final && time >= final.refocus
+    const targetIndex = finalAim ? plan?.target : miss?.diver
+    const active = finalAim ? target : escapee
     const spotlight = final ? ease((time - final.grip) / 1.2) : 0
+    const aim = finalAim && final ? ease((time - final.refocus) / .65) :
+      miss ? ease((time - miss.lunge) / .62) * (1 - ease((time - miss.escape) / .64)) : 0
     const focus = active && !active.escaped ? active : { x: 500, y: 244 }
-    const zoom = 1 + .085 * spotlight
+    const zoom = 1 + aim * .12 + spotlight * .035
     const shake = Math.sin(time * 27) * 5 * alarm
+    const camera = frameChase(zoom, center, focus, aim)
 
-    const cameraX = focus.x * (1 - zoom) + shake - 5 * spotlight
-    const cameraY = focus.y * (1 - zoom) - 4 * spotlight
+    const cameraX = camera.x + shake
+    const cameraY = camera.y
     const anchors: Parameters<typeof paintTags>[0] = []
 
     p.save()
@@ -330,14 +336,16 @@ export function octopusPainter(p: Pen, roster: number[], names: string[]) {
 
     divers.forEach((diver, index) => {
       if (diver.escaped) return
+      const highlighted = index === targetIndex && aim > .22
       const winning = index === plan?.target && spotlight > 0
       const scale = diverSize + (winning ? spotlight * .84 : 0)
       const x = diver.x * zoom + cameraX
       const y = diver.y * zoom + cameraY
       if (x >= 0 && x <= 960 && y >= 0 && y <= 540) {
-        anchors.push({ index, x, y, scale: scale * zoom, priority: diver.firstGrip || diver.finalGrip })
+        anchors.push({ index, x, y, scale: scale * zoom, priority: highlighted || diver.firstGrip || diver.finalGrip, highlighted })
       }
       if (diver.divingFast && !diver.finalGrip) wake(p, diver, diver.facing, time, diver.firstGrip ? .7 : 1.15, index)
+      if (highlighted && !winning) ellipse(p, diver.x, diver.y, 42, 32, glow(p, diver.x, diver.y, 44, "#fffbd393", "#fff3ab52", "#fff3ab00"))
       drawDiver(p, diver, roster[index], scale, diver.firstGrip || (diver.divingFast && !revealed))
       if (diver.firstGrip || (diver.finalGrip && !revealed)) {
         gripTip(p, diver, scale, diver.miss ? ease((time - diver.miss.escape + .34) / .34) : 0)

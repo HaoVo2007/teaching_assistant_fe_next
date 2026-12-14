@@ -18,11 +18,11 @@ import Image from "next/image"
 import { useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { LanguageSwitch } from "@/components/language-switch"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { clearToken, hasValidToken } from "@/lib/api/auth"
+import { clearToken, getAccountName, getValidToken, hasValidToken, subscribeToToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import { useLanguage } from "@/lib/i18n/language"
 import { cn } from "@/lib/utils"
@@ -104,10 +104,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function AccountCard() {
+function AccountCard({ name }: { name: string }) {
   const { t } = useLanguage()
-  const router = useRouter()
-
   return (
     <div className="rounded-2xl border border-[#eef2ee] bg-white p-3 shadow-[0_8px_24px_rgba(40,80,40,0.04)]">
       <div className="flex items-center gap-3">
@@ -115,8 +113,8 @@ function AccountCard() {
           <UserRound className="size-5" />
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-extrabold text-[#1c1c1c]">{t.nav.teacherName}</span>
-          <span className="block truncate text-xs font-semibold text-[#8b938c]">{t.nav.teacherMeta}</span>
+          <span className="block truncate text-sm font-extrabold text-[#1c1c1c]">{name || t.nav.teacherMeta}</span>
+          {name && <span className="block truncate text-xs font-semibold text-[#8b938c]">{t.nav.teacherMeta}</span>}
         </span>
       </div>
       <Button
@@ -124,10 +122,7 @@ function AccountCard() {
         variant="outline"
         size="sm"
         className="mt-3 w-full"
-        onClick={() => {
-          clearToken()
-          router.push("/login")
-        }}
+        onClick={clearToken}
       >
         <LogOut />
         {t.nav.logout}
@@ -215,7 +210,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const [allowed, setAllowed] = useState(false)
+  const token = useSyncExternalStore(subscribeToToken, getValidToken, () => null)
 
   useEffect(() => {
     function sendToLogin() {
@@ -224,12 +219,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       router.replace("/login")
     }
 
-    if (!hasValidToken()) {
+    // The server snapshot is empty during hydration. Check browser storage
+    // before redirecting a teacher who already has a valid session.
+    if (!token && !hasValidToken()) {
       sendToLogin()
       return
     }
-
-    setAllowed(true)
 
     const queries = queryClient.getQueryCache().subscribe((event) => {
       if (event.type === "updated" && isUnauthorized(event.query.state.error)) sendToLogin()
@@ -237,18 +232,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     const mutations = queryClient.getMutationCache().subscribe((event) => {
       if (event.type === "updated" && isUnauthorized(event.mutation.state.error)) sendToLogin()
     })
-    function onStorage(event: StorageEvent) {
-      if (event.key === "token" && !hasValidToken()) sendToLogin()
-    }
-    window.addEventListener("storage", onStorage)
     return () => {
       queries()
       mutations()
-      window.removeEventListener("storage", onStorage)
     }
-  }, [queryClient, router])
+  }, [queryClient, router, token])
 
-  if (!allowed) return null
+  if (!token) return null
+  const name = getAccountName(token)
 
   if ([
     "/dashboard/games/lucky-fishing",
@@ -270,7 +261,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <div className="mt-3 flex-1 overflow-y-auto">
           <NavLinks />
         </div>
-        <AccountCard />
+        <AccountCard name={name} />
       </aside>
       <div className="relative flex min-w-0 flex-1 flex-col">
         <div className="pointer-events-none absolute -top-16 right-0 h-64 w-[28rem] rounded-full bg-[#e7f6d4] blur-3xl" />
@@ -295,7 +286,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   <NavLinks onNavigate={() => setOpen(false)} />
                 </div>
                 <div className="mt-6">
-                  <AccountCard />
+                  <AccountCard name={name} />
                 </div>
               </SheetContent>
             </Sheet>
