@@ -257,6 +257,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     "/dashboard/games/lucky-ufo",
     "/dashboard/games/dino-chase",
     "/dashboard/games/hot-potato",
+    "/dashboard/games/crazy-claw",
+    "/dashboard/games/crazy-octopus",
+    "/dashboard/games/cat-and-mouse",
+    "/dashboard/games/cowboy-lasso",
   ].includes(pathname)) return children
 
   return (

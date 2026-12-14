@@ -27,7 +27,6 @@ export function LuckyFishing() {
         <FishingTable config={view.config} copy={copy} screenButton={screenButton} onSettings={() => setView({ mode: "setup", last: view.config })}/>
       ) : (
         <main className={`${styles.game} ${styles.setup}`}>
-          <OceanScene/>
           <FishingHeader copy={copy}><div className={styles.headerActions}>{screenButton}</div></FishingHeader>
           <FishingSetup initial={view.last} onStart={(config) => setView({ mode: "game", config })}/>
         </main>

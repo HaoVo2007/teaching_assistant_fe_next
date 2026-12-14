@@ -112,9 +112,10 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
   if(s.phase!=="ready"&&s.phase!=="explore")rex(p,s)
   const tags:NameTag[]=[]
   for(const r of s.runners){
-    if(r.captured)continue
+    if(r.captured || r.escaped)continue
     const explore=s.phase==="ready"||s.phase==="explore"
-    const beat=t*(explore?2.2:11)+r.rhythm
+    const fleeing = r.id === s.focus && s.phase === "escape"
+    const beat=t*(explore?2.2:fleeing?18:11)+r.rhythm
     const wave=Math.sin(beat), react=Math.sin(r.reaction*Math.PI)
     let x=r.x+(explore?Math.sin(t*.55+r.rhythm)*14:0),y=r.y-(r.action==="jump"?react*39:0)-Math.abs(wave)*(explore?(r.id%4===0?8:1.5):4)
     if (r.id === s.focus && s.phase === "hold") {
@@ -122,11 +123,8 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
       x += (s.rexX + 42 - x) * lift
       y += (s.rexY - 65 - y) * lift
     }
-    if (r.id === s.focus && s.phase === "escape") {
-      x += Math.min(925 - x,s.age * 120)
-      y -= Math.sin(Math.min(1,s.age) * Math.PI) * 42
-    }
-    if (s.phase === "run" || s.phase === "pounce") {
+    if (fleeing) y -= Math.sin(Math.min(1,s.age) * Math.PI) * 42
+    if (s.phase === "run" || s.phase === "search" || s.phase === "pounce" || fleeing) {
       for (let i=0;i<3;i++) {
         const age = (t*2 + r.rhythm + i/3)%1
         oval(p,x-6-age*21,r.y-age*8,1+age*2,1.5,r.action==="slip"?"#91653f":"#fff2c399")
@@ -142,7 +140,7 @@ export function drawValley(p:Pen,s:Chase,names:string[]){
     p.restore()
     p.font=tagFont
     const text=names[r.id]
-    if(text){
+    if(text && x < 960){
       const rect=placeTag(x,y-24,19,p.measureText(text).width,tags,{width:960,height:540})
       if(rect)tags.push({...rect,text,color})
     }

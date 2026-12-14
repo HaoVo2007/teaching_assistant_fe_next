@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "motion/react"
 import { struggle, struggleSeconds, liftSeconds } from "./fishing-motion"
 import { fishSpecies } from "./fish"
+import styles from "./fishing.module.css"
 import type { FishingPhase, FishingStudent } from "./use-fishing-round"
 
 export type School = {
@@ -16,12 +17,14 @@ export function StudentSchool({ school, phase, prefix }: { prefix: string; schoo
   const rows = Math.ceil(school.students.length / columns)
   const spacing = 1270 / columns
   const width = Math.min(120, spacing * .68, 350 / rows)
+  const labelWidth = Math.min(220, spacing * .72)
+  const labelSize = Math.min(22, Math.max(14, spacing / 7.5))
 
   return school.students.map((student, index) => {
     if (!present.has(student.id)) return null
     const x = 85 + (index % columns + .5) * spacing
     const y = 410 + (Math.floor(index / columns) + .5) * 300 / rows
-    const amplitude = Math.min(spacing * .36, 105)
+    const amplitude = Math.min((spacing - labelWidth - 4) / 2, 105)
     const direction = index % 2 ? -1 : 1
     const active = student.id === school.targetId
     const seeking = active && phase === "approach"
@@ -54,8 +57,11 @@ export function StudentSchool({ school, phase, prefix }: { prefix: string; schoo
           transition={{ duration, repeat: roaming && !reduced ? Infinity : 0 }} style={{ transformOrigin: attached ? `${width * .37}px 0px` : "0px 0px" }}>
           <use href={`#${prefix}-fish-${index % fishSpecies.length}`} x={-width / 2} y={-width * .39} width={width} height={width * .78}/>
         </motion.g>
-        {phase === "ready" && <text textAnchor="middle" y={-width * .36} fill="white" stroke="#103957" strokeWidth="4"
-          paintOrder="stroke" strokeLinejoin="round" fontWeight="850" fontSize={Math.min(19, Math.max(13, spacing / 10))}>{student.name}</text>}
+        <foreignObject x={-labelWidth / 2} y={-width * .39 - 56} width={labelWidth} height={56}>
+          <div className={styles.fishName} style={{ fontSize: labelSize }}>
+            <span>{student.name}</span>
+          </div>
+        </foreignObject>
       </motion.g>
     )
   })

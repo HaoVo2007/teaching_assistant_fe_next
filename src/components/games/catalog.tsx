@@ -8,13 +8,57 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { openRoom } from "@/lib/dashboard/mock"
 import { useLanguage } from "@/lib/i18n/language"
 import { gamesCopy } from "./copy"
-import { OceanScene } from "./lucky-fishing/ocean-scene"
 
-import { PotatoPreview } from "./hot-potato/game"
-import { DinoPreview } from "./dino/game"
-import { UfoPreview } from "./ufo/game"
-import { DuckPreview } from "./duck-race/board"
-import { RacePreview } from "./marble-race/board"
+const randomGames = [
+  { slug: "lucky-fishing", title: "fishing", description: "fishingLead" },
+  { slug: "lucky-marble-race", title: "race", description: "raceLead" },
+  { slug: "lucky-duck-race", title: "duck", description: "duckLead" },
+  { slug: "lucky-ufo", title: "ufo", description: "ufoLead" },
+  { slug: "dino-chase", title: "dino", description: "dinoLead" },
+  { slug: "hot-potato", title: "potato", description: "potatoLead" },
+  { slug: "crazy-claw", title: "claw", description: "clawLead" },
+  { slug: "crazy-octopus", cover: "crazy-octopus-chase", title: "octopus", description: "octopusLead" },
+  { slug: "cat-and-mouse", cover: "cat-and-mouse-cartoon", title: "catMouse", description: "catMouseLead" },
+  { slug: "cowboy-lasso", cover: "cowboy-lasso-cartoon", title: "cowboy", description: "cowboyLead" },
+] as const
+
+type FeaturedGame = (typeof randomGames)[number]
+
+type GameCardProps = {
+  cover: FeaturedGame["slug"] | Extract<FeaturedGame, { cover: string }>["cover"] | "quiz-room"
+  title: string
+  description: string
+  href: string
+  action: string
+  outline?: boolean
+  eager?: boolean
+}
+
+function GameCard({ cover, title, description, href, action, outline, eager }: GameCardProps) {
+  return (
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
+      <div className="relative aspect-video overflow-hidden bg-[#dceff5]">
+        <Image
+          src={`/game-covers/cartoon/${cover}.webp`}
+          alt=""
+          fill
+          loading={eager ? "eager" : "lazy"}
+          sizes="(min-width: 1680px) 672px, (min-width: 1024px) 45vw, 100vw"
+          className="object-cover"
+        />
+      </div>
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:gap-4 sm:p-6">
+        <div className="min-w-0">
+          <h2 className="text-xl font-extrabold text-foreground">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        </div>
+        <Link href={href} className={buttonVariants({ variant: outline ? "outline" : "default" })}>
+          {action}<ArrowRight aria-hidden="true"/>
+        </Link>
+      </div>
+    </article>
+  )
+}
 
 export function GamesCatalog() {
   const { locale } = useLanguage()
@@ -36,77 +80,29 @@ export function GamesCatalog() {
           <TabsTrigger value="random" className="py-2"><Dices aria-hidden="true"/>{copy.random}</TabsTrigger>
           <TabsTrigger value="knowledge" className="py-2"><GraduationCap aria-hidden="true"/>{copy.knowledge}</TabsTrigger>
         </TabsList>
-        <TabsContent value="random" className="grid gap-5 lg:grid-cols-2">
-          <article className="group max-w-2xl overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
-            <div className="relative isolate h-44 overflow-hidden bg-[#26ade8] sm:h-64"><OceanScene preview/></div>
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div>
-                <h2 className="text-xl font-extrabold text-foreground">{copy.fishing}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{copy.fishingLead}</p>
-              </div>
-              <Link href="/dashboard/games/lucky-fishing" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
-            </div>
-          </article>
-          <article className="group max-w-2xl overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
-            <div className="relative isolate h-44 overflow-hidden bg-[#293071] sm:h-64"><RacePreview/></div>
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div>
-                <h2 className="text-xl font-extrabold text-foreground">{copy.race}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{copy.raceLead}</p>
-              </div>
-              <Link href="/dashboard/games/lucky-marble-race" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
-            </div>
-          </article>
-          <article className="group max-w-2xl overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
-            <div className="relative isolate h-44 overflow-hidden bg-[#7cdbda] sm:h-64"><DuckPreview/></div>
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div>
-                <h2 className="text-xl font-extrabold text-foreground">{copy.duck}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{copy.duckLead}</p>
-              </div>
-              <Link href="/dashboard/games/lucky-duck-race" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
-            </div>
-          </article>
-          <article className="group max-w-2xl overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
-            <div className="relative isolate h-44 overflow-hidden bg-[#7cdbda] sm:h-64"><UfoPreview/></div>
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div>
-                <h2 className="text-xl font-extrabold text-foreground">{copy.ufo}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{copy.ufoLead}</p>
-              </div>
-              <Link href="/dashboard/games/lucky-ufo" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
-            </div>
-          </article>
-          <article className="group max-w-2xl overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
-            <div className="relative isolate h-44 overflow-hidden bg-[#7cdbda] sm:h-64"><DinoPreview/></div>
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div>
-                <h2 className="text-xl font-extrabold text-foreground">{copy.dino}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{copy.dinoLead}</p>
-              </div>
-              <Link href="/dashboard/games/dino-chase" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
-            </div>
-          </article>
-          <article className="group max-w-2xl overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
-            <div className="relative isolate h-44 overflow-hidden bg-[#7cdbda] sm:h-64"><PotatoPreview/></div>
-            <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-              <div>
-                <h2 className="text-xl font-extrabold text-foreground">{copy.potato}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{copy.potatoLead}</p>
-              </div>
-              <Link href="/dashboard/games/hot-potato" className={buttonVariants()}>{copy.openGame}<ArrowRight aria-hidden="true"/></Link>
-            </div>
-          </article>
+        <TabsContent value="random" className="grid max-w-[85rem] gap-5 lg:grid-cols-2">
+          {randomGames.map((game, index) => (
+            <GameCard
+              key={game.slug}
+              cover={"cover" in game ? game.cover : game.slug}
+              title={copy[game.title]}
+              description={copy[game.description]}
+              href={`/dashboard/games/${game.slug}`}
+              action={copy.openGame}
+              eager={index < 2}
+            />
+          ))}
         </TabsContent>
-        <TabsContent value="knowledge">
-          <article className="flex max-w-2xl flex-wrap items-center gap-4 rounded-[28px] border bg-white p-5 shadow-sm sm:p-6">
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#e9e6ff] text-[#5345a9]"><GraduationCap aria-hidden="true"/></span>
-            <div className="grow">
-              <h2 className="text-xl font-extrabold text-foreground">{copy.quizRoom}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{copy.quizLead}</p>
-            </div>
-            <Link href={`/dashboard/rooms/${openRoom.code}`} className={buttonVariants({ variant: "outline" })}>{copy.openRoom}<ArrowRight aria-hidden="true"/></Link>
-          </article>
+        <TabsContent value="knowledge" className="max-w-2xl">
+          <GameCard
+            cover="quiz-room"
+            title={copy.quizRoom}
+            description={copy.quizLead}
+            href={`/dashboard/rooms/${openRoom.code}`}
+            action={copy.openRoom}
+            outline
+            eager
+          />
         </TabsContent>
       </Tabs>
     </div>

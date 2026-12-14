@@ -8,22 +8,6 @@ import track from "../marble-race/race.module.css"
 import { duckArt, lilyPads, riverArt, spray } from "./art"
 import { dt, finish, flock, swim, swirlDuration } from "./river"
 
-export function DuckPreview() {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const p = ref.current?.getContext("2d")
-    if (!p) return
-    p.save()
-    p.translate(-250, 0)
-    riverArt(p, 250, 1, 1, "")
-    for (const [i, x, y, size] of [[0, 605, 225, 3.7], [1, 480, 345, 2.8], [2, 830, 344, 2.9]]) {
-      duckArt(p, x, y, 1, i, marbleColor(i), size)
-    }
-    p.restore()
-  }, [])
-  return <canvas ref={ref} width={840} height={580} className="block h-full w-full object-cover" aria-hidden="true" />
-}
-
 export function DuckBoard({ students, running, target, plan, skipped, cue, onArrival, finish: finishText, label }: {
   plan: ReturnType<typeof import("../round-plan").planRace>; skipped: boolean; cue: (sound: import("../use-game-audio").Cue) => void
   students: FishingStudent[]; running: boolean; target: number
@@ -102,10 +86,11 @@ export function DuckBoard({ students, running, target, plan, skipped, cue, onArr
     let beat = -1
     const tick = (now: number) => {
       if (skip()) return
-      const currentBeat = Math.floor(clock)
+      const currentBeat = clock < 14 ? Math.floor(clock) : 14 + Math.floor((clock - 14) * 3)
       if (currentBeat !== beat) {
         beat = currentBeat
-        if (beat < 4 || beat >= 14) play(beat === 3 ? "catch" : "bite")
+        if (beat < 4) play(beat === 3 ? "go" : "countdown")
+        else if (beat >= 14) play(beat % 3 === 0 ? "quack" : "rush")
         else play(beat % 3 ? "lake" : "quack")
       }
       const delta = last ? Math.min(.08, (now - last) / 1000) : 0
@@ -117,7 +102,7 @@ export function DuckBoard({ students, running, target, plan, skipped, cue, onArr
         carry -= dt
         clock += dt
         if (clock < 3.35) continue
-        const next = swim(ducks, clock, plan.arrivals).slice(0, target - selected)
+        const next = swim(ducks, clock, plan).slice(0, target - selected)
         if (clock-lastImpactSound > .5 && ducks.some(d=>d.impactAt===clock && d.x>=left && d.x<=left+width)) {
           lastImpactSound=clock
           play("splash")

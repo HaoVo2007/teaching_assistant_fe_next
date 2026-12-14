@@ -11,6 +11,7 @@ import { QuestionCheckbox, QuestionFilterSearch, QuestionFilterSelect, QuestionF
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { getToken } from "@/lib/api/auth"
@@ -29,7 +30,7 @@ import {
 } from "@/lib/api/question"
 import {
   generateLlmQuestionSet,
-  listLessonKnowledge,
+  listLessonsForSubjects,
   saveLlmQuestionSet,
   type LessonKnowledge,
   type LlmQuestionDraft,
@@ -79,7 +80,8 @@ export function QuestionSetAi() {
   const [step, setStep] = useState<"setup" | "preview" | "edit">("setup")
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
-  const [subject, setSubject] = useState<SubjectCode>("mathematics")
+  const [subjects, setSubjects] = useState<SubjectCode[]>(["mathematics"])
+  const [lessonSubject, setLessonSubject] = useState<SubjectCode | "all">("all")
   const [grade, setGrade] = useState<GradeCode>("3")
   const [quantity, setQuantity] = useState("5")
   const [difficulties, setDifficulties] = useState<DifficultyCode[]>(["easy"])
@@ -95,20 +97,21 @@ export function QuestionSetAi() {
   const lessonTitleQuery = useDebouncedValue(lessonSearch.trim(), 300)
   const waitingForSearch = lessonSearch.trim() !== lessonTitleQuery
   const selectedLessons = lessonSelections.filter(matchesLessonScope)
+  const lessonSubjects = lessonSubject === "all" ? subjects : [lessonSubject]
+  const missingLessonSubjects = subjects.filter((subject) => !selectedLessons.some((lesson) => lesson.subject === subject))
 
   const lessons = useQuery({
-    queryKey: ["lesson-knowledge", subject, grade, lessonTitleQuery, lessonPage, lessonPageSize],
-    enabled: !waitingForSearch,
+    queryKey: ["lesson-knowledge", lessonSubjects, grade, lessonTitleQuery, lessonPage, lessonPageSize],
+    enabled: subjects.length > 0 && !waitingForSearch,
     queryFn: ({ signal }) => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
-      return listLessonKnowledge({
+      return listLessonsForSubjects({
         page_index: lessonPage,
         page_size: lessonPageSize,
-        subject,
         grade,
         title: lessonTitleQuery,
-      }, token, signal)
+      }, lessonSubjects, token, signal)
     },
   })
 
@@ -129,7 +132,7 @@ export function QuestionSetAi() {
           description,
           quantity: Number(quantity.trim()),
           difficulty: difficulties,
-          subject,
+          subjects,
           grade,
           lesson: selectedLessons.map((item) => item.lesson_id),
           question_type: types,
@@ -211,6 +214,10 @@ export function QuestionSetAi() {
       toast.error(translateError(locale, "REQUIRED_LESSON"))
       return
     }
+    if (missingLessonSubjects.length > 0) {
+      toast.error(copy.lessonRequiredPerSubject.replace("{subjects}", missingLessonSubjects.map((code) => bank.subjects[code]).join(", ")))
+      return
+    }
     const value = Number(quantity.trim())
     if (!Number.isInteger(value) || value < 1 || value > 50) {
       setNotice("INVALID_QUANTITY")
@@ -258,7 +265,7 @@ export function QuestionSetAi() {
   }
 
   function matchesLessonScope(lesson: LessonKnowledge) {
-    return lesson.subject === subject && lesson.grade === grade
+    return subjects.includes(lesson.subject) && lesson.grade === grade
   }
 
   function clearSelectedLessons() {
@@ -273,7 +280,7 @@ export function QuestionSetAi() {
     }
     const key = `preview-${nextPreviewKey.current++}`
     const source = items[0]?.question ?? selectedLessons[0]
-    setItems((current) => [...current, { key, question: blankQuestion(source?.subject ?? subject, source?.grade ?? grade) }])
+    setItems((current) => [...current, { key, question: blankQuestion(source?.subject ?? subjects[0] ?? "mathematics", source?.grade ?? grade) }])
     setEditingKey(key)
     setPendingRemoveKey(null)
     setStep("edit")
@@ -284,6 +291,7 @@ export function QuestionSetAi() {
   const lessonResult = waitingForSearch ? undefined : lessons.data
   const gradeOptions = gradeCodes.map((code) => ({ value: code, label: gradeLabel(bank, code) }))
   const subjectOptions = subjectCodes.map((code) => ({ value: code, label: bank.subjects[code] }))
+  const selectedSubjectNames = subjects.map((code) => bank.subjects[code]).join(", ")
   const lessonPageNumber = lessonResult?.meta.page && lessonResult.meta.page > 0 ? lessonResult.meta.page : 1
   const lessonTotalPages = lessonResult?.meta.total_pages && lessonResult.meta.total_pages > 0 ? lessonResult.meta.total_pages : 1
   const lessonError = lessons.error instanceof ApiRequestError ? lessons.error.code : undefined
@@ -415,16 +423,35 @@ export function QuestionSetAi() {
             <Label htmlFor="set-ai-title">{copy.name}</Label>
             <Input id="set-ai-title" value={title} placeholder={copy.namePlaceholder} disabled={generate.isPending} onChange={(event) => setTitle(event.target.value)} />
           </div>
-          <QuestionFilterSelect
-            label={bank.subject}
-            value={subject}
-            options={subjectOptions}
-            disabled={generate.isPending}
-            onChange={(value) => {
-              setSubject(value)
-              setLessonPage(1)
-            }}
-          />
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor="set-ai-subjects" className={questionFilterLabelClass}>{bank.subject}</label>
+            <Select
+              multiple
+              value={subjects}
+              items={subjectOptions}
+              disabled={generate.isPending}
+              onValueChange={(values) => {
+                const next = subjectCodes.filter((code) => values.includes(code))
+                setSubjects(next)
+                setLessonSelections((current) => current.filter((lesson) => next.includes(lesson.subject)))
+                if (lessonSubject !== "all" && !next.includes(lessonSubject)) setLessonSubject("all")
+                setLessonPage(1)
+              }}
+            >
+              <SelectTrigger id="set-ai-subjects" size="sm" className="w-full min-w-0 border-[#e8e8e8] bg-white font-bold normal-case tracking-normal shadow-none">
+                <SelectValue className="min-w-0" placeholder={copy.aiSubjectPlaceholder}>
+                  {subjects.length > 0
+                    ? <span className="truncate" title={selectedSubjectNames}>{selectedSubjectNames}</span>
+                    : undefined}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {subjectOptions.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <QuestionFilterSelect
             label={bank.grade}
             value={grade}
@@ -489,7 +516,7 @@ export function QuestionSetAi() {
           className="mt-4"
           filters={[
             types.length ? { key: "type", label: bank.type, value: types.map((code) => questionTypeLabel(bank, code)).join(", ") } : null,
-            { key: "subject", label: bank.subject, value: bank.subjects[subject] },
+            subjects.length ? { key: "subject", label: bank.subject, value: selectedSubjectNames } : null,
             { key: "grade", label: bank.grade, value: gradeLabel(bank, grade) },
             difficulties.length ? { key: "difficulty", label: bank.difficulty, value: difficulties.map((code) => difficultyLabel(bank, code)).join(", ") } : null,
           ]}
@@ -498,17 +525,28 @@ export function QuestionSetAi() {
 
       <section className="rounded-[28px] border border-[#eef3ee] bg-white p-5 shadow-[0_10px_30px_rgba(40,80,40,0.04)] sm:p-7">
         <h2 className="text-lg font-extrabold text-[#1c1c1c]">{copy.lesson}</h2>
-        <QuestionFilterSearch
-          className="mt-4"
-          aria-label={copy.lessonSearch}
-          placeholder={copy.lessonSearchPlaceholder}
-          value={lessonSearch}
-          disabled={generate.isPending}
-          onChange={(event) => {
-            setLessonSearch(event.target.value)
-            setLessonPage(1)
-          }}
-        />
+        <div className="mt-4 grid items-end gap-3 sm:grid-cols-[minmax(12rem,1fr)_2fr]">
+          <QuestionFilterSelect<SubjectCode | "all">
+            label={copy.lessonSubjectFilter}
+            value={lessonSubject}
+            options={[{ value: "all", label: copy.lessonAllSelectedSubjects }, ...subjectOptions.filter(({ value }) => subjects.includes(value))]}
+            disabled={generate.isPending || subjects.length === 0}
+            onChange={(value) => {
+              setLessonSubject(value)
+              setLessonPage(1)
+            }}
+          />
+          <QuestionFilterSearch
+            aria-label={copy.lessonSearch}
+            placeholder={copy.lessonSearchPlaceholder}
+            value={lessonSearch}
+            disabled={generate.isPending || subjects.length === 0}
+            onChange={(event) => {
+              setLessonSearch(event.target.value)
+              setLessonPage(1)
+            }}
+          />
+        </div>
         <div className="mt-4 rounded-2xl border border-[#e2eee0] px-4 py-3">
           <p role="status" className="text-sm font-bold text-[#1c1c1c]">
             {copy.lessonSelected.replace("{count}", String(selectedLessons.length))}
@@ -530,7 +568,9 @@ export function QuestionSetAi() {
             clear={{ label: copy.lessonClearSelections, onClick: clearSelectedLessons }}
           />
         </div>
-        {waitingForSearch || lessons.isPending ? (
+        {subjects.length === 0 ? (
+          <p className="mt-6 text-center text-sm font-bold text-[#8b938c]">{copy.lessonChooseSubjects}</p>
+        ) : waitingForSearch || lessons.isPending ? (
           <p className="mt-6 text-center text-sm font-bold text-[#8b938c]">{copy.lessonLoading}</p>
         ) : lessons.isError ? (
           <p className="mt-4 rounded-2xl border border-[#ffd5d5] bg-[#fff8f8] px-5 py-4 font-bold text-destructive">
@@ -556,7 +596,7 @@ export function QuestionSetAi() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-extrabold text-[#1c1c1c]">{lesson.title || lesson.lesson_id}</span>
                       <span className="mt-1 block text-xs font-semibold text-[#8b938c]">
-                        {lesson.lesson_id}
+                        {bank.subjects[lesson.subject]} · {lesson.lesson_id}
                         {lesson.chapter ? ` · ${lesson.chapter}` : ""}
                         {lesson.book ? ` · ${copy.book.replace("{book}", lesson.book)}` : ""}
                         {lesson.pages ? ` · ${copy.pages.replace("{pages}", lesson.pages)}` : ""}
@@ -610,7 +650,7 @@ export function QuestionSetAi() {
       ) : null}
       <div className="flex flex-wrap gap-3">
         <Link href="/dashboard/question-sets" className={buttonVariants({ variant: "outline", className: "flex-1" })}>{copy.cancel}</Link>
-        <Button type="button" className="flex-1" disabled={generate.isPending} onClick={startGenerate}>
+        <Button type="button" className="flex-1" disabled={generate.isPending || subjects.length === 0} onClick={startGenerate}>
           <Sparkles />
           {bank.aiGenerate}
         </Button>

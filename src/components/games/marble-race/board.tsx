@@ -8,21 +8,6 @@ import { drawBoard, drawMarble, marbleColor } from "./draw"
 import { advance, courseHeight, createField, step, springs, width } from "./physics"
 import type { FishingStudent } from "../lucky-fishing/use-fishing-round"
 
-export function RacePreview() {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const p = ref.current?.getContext("2d")
-    if (!p) return
-    drawBoard(p, 1.4, springs.map(() => -10), true, "")
-    const positions = [[165, 185], [402, 213], [490, 360], [620, 260], [130, 393], [683, 400]]
-    createField(positions.length).forEach((b, i) => {
-      const [x, y] = positions[i]
-      drawMarble(p, { ...b, x, y, radius: 22 })
-    })
-  }, [])
-  return <canvas ref={ref} width={width} height={580} aria-hidden="true" className="block h-full w-full object-cover"/>
-}
-
 export function RaceBoard({ students, running, target, plan, skipped, cue, onArrival, finish, label }: {
   plan: ReturnType<typeof import("../round-plan").planRace>; skipped: boolean; cue: (sound: import("../use-game-audio").Cue) => void
   students: FishingStudent[]; running: boolean; target: number
@@ -98,10 +83,11 @@ export function RaceBoard({ students, running, target, plan, skipped, cue, onArr
     let beat = -1
     const tick = (now: number) => {
       if (skip()) return
-      const currentBeat = Math.floor(time)
+      const currentBeat = time < 14 ? Math.floor(time) : 14 + Math.floor((time - 14) * 3)
       if (currentBeat !== beat) {
         beat = currentBeat
-        if (beat < 4 || beat >= 14) play(beat === 3 ? "catch" : "bite")
+        if (beat < 4) play(beat === 3 ? "go" : "countdown")
+        else if (beat >= 14) play(beat % 3 === 0 ? "roll" : "rush")
         else play(beat % 2 ? "roll" : "click")
       }
       const dt = last ? Math.min(.064, (now - last) / 1000) : 0

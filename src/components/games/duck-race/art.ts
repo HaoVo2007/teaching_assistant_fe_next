@@ -1,5 +1,5 @@
 import { glow, ink, shade } from "../cartoon-art"
-import { finish, gateOpen, gates, jetOn, jets, lilies, logs, pools, rapids, startGate, wheels } from "./river"
+import { finish, gateHalfGap, gateMiddle, gates, jetOn, jets, lilies, logs, pools, rapids, startGate, wheels } from "./river"
 
 type Pen = CanvasRenderingContext2D
 const outline = "#5a3a28"
@@ -161,9 +161,9 @@ export function riverArt(p: Pen, left: number, t: number, release: number, finis
     }
   }
   for (const x of [startGate, ...gates]) {
-    const half = (x === startGate ? release : gateOpen(x, t)) * 250
+    const half = x === startGate ? release * 250 : gateHalfGap(x, t)
     for (const sign of [-1, 1]) {
-      const end = 290 + sign * half
+      const end = gateMiddle + sign * half
       for (let y = sign < 0 ? 52 : end; y < (sign < 0 ? end : 529); y += 16) {
         line(p, x, y, x, Math.min(y + 13, sign < 0 ? end : 529), Math.floor(y / 16) % 2 ? "#ef7758" : "#fff1b4", 8)
       }

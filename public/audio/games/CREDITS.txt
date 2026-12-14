@@ -1,0 +1,27 @@
+Game sound sources (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+footstep_grass_000.ogg — Kenney https://kenney.nl/assets/impact-sounds
+footstep_grass_001.ogg — Kenney https://kenney.nl/assets/impact-sounds
+impactSoft_heavy_000.ogg — Kenney https://kenney.nl/assets/impact-sounds
+impactGlass_light_000.ogg — Kenney https://kenney.nl/assets/impact-sounds
+impactWood_light_000.ogg — Kenney https://kenney.nl/assets/impact-sounds
+die-throw-1.ogg — Kenney https://kenney.nl/assets/casino-audio
+dice-shake-1.ogg — Kenney https://kenney.nl/assets/casino-audio
+cloth1.ogg — Kenney https://kenney.nl/assets/rpg-audio
+pluck_001.ogg — Kenney https://kenney.nl/assets/interface-sounds
+drop_002.ogg — Kenney https://kenney.nl/assets/interface-sounds
+spaceEngineLow_000.ogg — Kenney https://kenney.nl/assets/sci-fi-sounds
+forceField_000.ogg — Kenney https://kenney.nl/assets/sci-fi-sounds
+computerNoise_000.ogg — Kenney https://kenney.nl/assets/sci-fi-sounds
+doorClose_000.ogg — Kenney https://kenney.nl/assets/sci-fi-sounds
+lowFrequency_explosion_000.ogg — Kenney https://kenney.nl/assets/sci-fi-sounds
+jingles_PIZZI00.ogg — Kenney https://kenney.nl/assets/music-jingles
+jingles_STEEL00.ogg — Kenney https://kenney.nl/assets/music-jingles
+jingles_HIT00.ogg — Kenney https://kenney.nl/assets/music-jingles
+jingles_NES00.ogg — Kenney https://kenney.nl/assets/music-jingles
+jingles_SAX00.ogg — Kenney https://kenney.nl/assets/music-jingles
+giant1.wav — artisticdude https://opengameart.org/content/rpg-sound-pack
+bubble2.wav — artisticdude https://opengameart.org/content/rpg-sound-pack
+duck.mp3 — Cartoon - Duck Quack, Breviceps https://freesound.org/people/Breviceps/sounds/445960/
+splash.mp3 — small splash, ssierra1202 https://freesound.org/people/ssierra1202/sounds/391948/

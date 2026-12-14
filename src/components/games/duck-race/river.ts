@@ -1,4 +1,4 @@
-import { pacedPosition } from "../round-plan"
+import { pacedPosition, type planRace } from "../round-plan"
 // Distances are river coordinates. The renderer samples the same moving obstacles as the swimmers.
 export const finish = 3360
 export const dt = 1 / 60
@@ -11,7 +11,8 @@ export const jets = [[1280, 170], [1860, 414], [2720, 310]]
 export const wheels = [[830, 225], [2180, 355]]
 export const gates = [1460, 2750, 3000]
 export const startGate = 195
-export const gateOpen = (x: number, time: number) => Math.max(0, Math.min(1, (Math.sin(time * 1.8 + x) + .26) * 2.8))
+export const gateMiddle = 290
+export const gateHalfGap = (x: number, time: number) => Math.max(0, Math.min(1, (Math.sin(time * 1.8 + x) + .26) * 2.8)) * 250
 export const jetOn = (x: number, time: number) => Math.sin(time * 2.4 + x) > -.1
 export function logs(time: number) {
   return [740, 1940, 3080].map((x, i) => ({ x, y: 285 + Math.sin(time * .92 + i * 2) * 147 }))
@@ -50,9 +51,24 @@ function deflect(d: Duck, x: number, y: number, radius: number, push = 70) {
   return true
 }
 
-export function swim(ducks: Duck[], t: number, arrivalsAt: readonly number[]) {
+const gateFrontClearance = 30
+const gateVerticalClearance = 24
+
+function stopAtGate(duck: Duck, previousX: number, time: number) {
+  for (const x of gates) {
+    const front = x - gateFrontClearance
+    // A duck whose center has passed the gate can clear the far side.
+    if (previousX >= x || duck.x < front) continue
+    const halfGap = gateHalfGap(x, time)
+    if (Math.abs(duck.y - gateMiddle) + gateVerticalClearance <= halfGap) continue
+    duck.x = front
+    duck.vx = 0
+  }
+}
+
+export function swim(ducks: Duck[], t: number, plan: ReturnType<typeof planRace>) {
   const wood = logs(t)
-  const crossings: { id: number; fraction: number }[] = []
+  const crossings: number[] = []
   const before = ducks.map(d => d.x)
   for (const d of ducks) {
     if (d.done) continue
@@ -77,10 +93,24 @@ export function swim(ducks: Duck[], t: number, arrivalsAt: readonly number[]) {
     }
     const current = rapids.some(([x, y]) => ((d.x - x) / 110) ** 2 + ((d.y - y) / 58) ** 2 < 1)
     d.vx += ((d.pace + (current ? 88 : 0)) - d.vx) * dt * 2
-    d.vy += ((Math.sin(t * 1.25 + d.phase) * 36 + (current ? -66 : 0)) - d.vy) * dt
-    d.x += d.vx * dt
+    const nearbyGate = gates.find(x => d.x >= x - 115 && d.x < x)
+    const steering = nearbyGate === undefined
+      ? Math.sin(t * 1.25 + d.phase) * 36 + (current ? -66 : 0)
+      : Math.max(-125, Math.min(125, (gateMiddle - d.y) * 3))
+    d.vy += (steering - d.vy) * dt * (nearbyGate === undefined ? 1 : 5)
+    const step = d.vx * dt
+    d.x += step
+    // Catch up gradually so we still sample all obstacles on the route.
+    const pacedX = pacedPosition(d.x, 130, finish, t, plan.arrivals[d.id])
+    d.x += Math.max(-Math.min(70 * dt, Math.max(0, step) * .65), Math.min(145 * dt, pacedX - d.x))
     d.y += d.vy * dt
-    for (const [x, y] of lilies) deflect(d, x, y, 36)
+    const lily = lilies.find(([x, y]) => Math.hypot(d.x - x, d.y - y) < 36)
+    if (lily) {
+      // A floating leaf slows and steers the duck. Overlapping leaves
+      // should not pin it between two solid collision boundaries.
+      d.vx = Math.min(d.vx, 88)
+      d.vy = d.y < lily[1] ? -78 : 78
+    }
     let touching = false
     for (const log of wood) {
       if (deflect(d, log.x, Math.max(log.y - 38, Math.min(log.y + 38, d.y)), 21, 105)) touching = true
@@ -109,13 +139,6 @@ export function swim(ducks: Duck[], t: number, arrivalsAt: readonly number[]) {
         d.angle = Math.atan2(d.y - y, d.x - x)
       }
     })
-    for (const x of gates) {
-      const opening = gateOpen(x, t) * 250
-      if (before[d.id] <= x - 14 && d.x >= x - 14 && Math.abs(d.y - 290) + 12 > opening) {
-        d.x = x - 14
-        d.vx = 0
-      }
-    }
   }
   for (let i = 0; i < ducks.length; i++) {
     const a = ducks[i]
@@ -134,12 +157,22 @@ export function swim(ducks: Duck[], t: number, arrivalsAt: readonly number[]) {
     }
   }
   for (const d of ducks) {
+    if (d.done) continue
     d.y = Math.max(bankTop, Math.min(bankBottom, d.y))
-    if (!d.done) d.x = pacedPosition(d.x, 130, finish, t, arrivalsAt[d.id])
-    if (!d.done && t >= arrivalsAt[d.id]) {
-      d.done = true
-      crossings.push({ id: d.id, fraction: (finish - before[d.id]) / (d.x - before[d.id]) })
-    }
+    stopAtGate(d, before[d.id], t)
   }
-  return crossings.sort((a, b) => a.fraction - b.fraction).map(hit => hit.id)
+
+  // Register a racer only when it reaches the line. A blocked racer may
+  // arrive later than scheduled, so hold the following racers at the line.
+  for (const id of plan.order) {
+    const duck = ducks[id]
+    if (duck.done) continue
+    if (duck.x < finish || t < plan.arrivals[id]) break
+    duck.done = true
+    crossings.push(id)
+  }
+  for (const d of ducks) {
+    if (!d.done && d.x >= finish) d.x = finish - .5
+  }
+  return crossings
 }

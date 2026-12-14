@@ -35,3 +35,18 @@ export function pacedPosition(position: number, start: number, finish: number, t
   const slack = Math.min(220, (finish - center) * .64)
   return Math.max(center - slack, Math.min(center + slack, position))
 }
+
+export function drawOrder(count:number, quota:number) {
+  const ids=Array.from({length:count},(_,i)=>i)
+  for(let i=count-1;i>0;i--){
+    const j=randomIndex(i+1)
+    ;[ids[i],ids[j]]=[ids[j],ids[i]]
+  }
+  return ids.slice(0,quota)
+}
+
+export function ease(t:number) {
+  const v=Math.min(1,Math.max(0,t))
+  return v*v*(3-2*v)
+}
+export const mix=(a:number,b:number,t:number)=>a+(b-a)*ease(t)

@@ -25,7 +25,7 @@ export function useFishingRound(students: FishingStudent[], target: number, fish
   const timers = useRef<number[]>([])
   const busy = useRef(false)
   const reduceMotion = useReducedMotion()
-  const sound = useGameAudio()
+  const sound = useGameAudio("fishing")
   const complete = picked.length >= target || remaining.length === 0
 
   useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), [])
@@ -45,6 +45,7 @@ export function useFishingRound(students: FishingStudent[], target: number, fish
     cancelTimers()
     pending.current = null
     busy.current = false
+    sound.stop()
     if (plan.outcome === "RETRY") {
       escapes.current++
       setPhase("escaped")
@@ -67,6 +68,7 @@ export function useFishingRound(students: FishingStudent[], target: number, fish
     setTargetId(student.id)
     setFish(students.findIndex(s => s.id === student.id) % fishCount)
     setPhase("casting")
+    sound.unlock()
     sound.play("cast")
     let elapsed = 0
     function after(ms: number, action: () => void) {
@@ -74,10 +76,12 @@ export function useFishingRound(students: FishingStudent[], target: number, fish
       timers.current.push(window.setTimeout(action, elapsed))
     }
     after(850, () => { setPhase("waiting"); sound.play("lake") })
-    after(3000 + randomIndex(3001), () => setPhase("approach"))
+    after(3000 + randomIndex(3001), () => {setPhase("approach");sound.play("approach")})
     after(reduceMotion ? 250 : 1550, () => { setPhase("bite"); sound.play("bite") })
     after(950, () => { setPhase("struggle"); sound.play("splash") })
-    after(struggleSeconds * 1000, () => {
+    after(550, () => sound.play("reel"))
+    after(420, () => sound.play("splash"))
+    after(struggleSeconds * 1000 - 970, () => {
       if (plan.outcome === "RETRY") settle()
       else { setPhase("reeling"); sound.play("reel") }
     })
@@ -85,6 +89,7 @@ export function useFishingRound(students: FishingStudent[], target: number, fish
   }
 
   function finish() {
+    sound.stop()
     cancelTimers()
     pending.current = null
     busy.current = false

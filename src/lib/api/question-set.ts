@@ -65,7 +65,7 @@ export type GenerateQuestionSetInput = {
   quantity: number
   difficulty: string[]
   grade: GradeCode
-  subject: SubjectCode
+  subjects: SubjectCode[]
   lesson: string[]
   question_type: Question["type"][]
 }
@@ -171,6 +171,45 @@ export async function listLessonKnowledge(query: LessonKnowledgeListQuery, token
   return readResult<LessonKnowledgeListResponse>(response)
 }
 
+export async function listLessonsForSubjects(
+  query: Omit<LessonKnowledgeListQuery, "subject">,
+  subjects: readonly SubjectCode[],
+  token: string,
+  signal?: AbortSignal,
+): Promise<LessonKnowledgeListResponse> {
+  const fetchPage = (subject: SubjectCode, page: number) =>
+    listLessonKnowledge({ ...query, subject, page_index: page }, token, signal)
+
+  if (subjects.length === 1) return fetchPage(subjects[0], query.page_index)
+
+  const size = query.page_size
+  const firstPages = await Promise.all(subjects.map((subject) => fetchPage(subject, 1)))
+  const start = (query.page_index - 1) * size
+  const end = start + size
+  let total = 0
+  // The combined list follows subject order, with each subject keeping its API sort order.
+  const sections = firstPages.map(async (first, index) => {
+    const from = Math.max(0, start - total)
+    const to = Math.min(first.meta.total, end - total)
+    total += first.meta.total
+    if (from >= to) return []
+
+    const firstPage = Math.floor(from / size) + 1
+    const pageCount = Math.ceil(to / size) - firstPage + 1
+    const pages = await Promise.all(Array.from({ length: pageCount }, (_, offset) => {
+      const page = firstPage + offset
+      return page === 1 ? first : fetchPage(subjects[index], page)
+    }))
+    const offset = from % size
+    return pages.flatMap((page) => page.lessons).slice(offset, offset + to - from)
+  })
+
+  return {
+    lessons: (await Promise.all(sections)).flat(),
+    meta: { page: query.page_index, limit: size, total, total_pages: Math.ceil(total / size) },
+  }
+}
+
 export async function generateLlmQuestionSet(input: GenerateQuestionSetInput, token: string, signal?: AbortSignal) {
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/llm-question-sets/generate`, {
     method: "POST",
@@ -181,7 +220,7 @@ export async function generateLlmQuestionSet(input: GenerateQuestionSetInput, to
       quantity: input.quantity,
       difficulty: input.difficulty,
       grade: input.grade,
-      subject: input.subject,
+      subjects: input.subjects,
       lesson: input.lesson,
       question_type: input.question_type,
     }),

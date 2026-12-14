@@ -1,0 +1,32 @@
+.caption {
+  position: absolute;
+  z-index: 2;
+  inset: clamp(.35rem, 2%, .85rem) auto auto 50%;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  align-items: center;
+  gap: .5rem;
+  transform: translateX(-50%);
+  border: 2px solid #bde6d0;
+  border-radius: 1rem;
+  padding: .35rem .8rem;
+  background: #272044ed;
+  color: #fff4ce;
+  font-size: clamp(.86rem, 1.25vw, 1.3rem);
+  font-weight: 850;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+}
+
+.caption svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: #a4ffcf;
+}
+
+@media (max-height: 480px) {
+  .caption { padding-block: .2rem; }
+}

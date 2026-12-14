@@ -10,8 +10,8 @@ import { useLanguage } from "@/lib/i18n/language"
 import { gamesCopy, type FishingCopy } from "./copy"
 import { FishingSetup, type FishingSetupValues } from "./lucky-fishing/fishing-setup"
 import styles from "./lucky-fishing/fishing.module.css"
-import { DuckBoard, DuckPreview } from "./duck-race/board"
-import { RaceBoard, RacePreview } from "./marble-race/board"
+import { DuckBoard } from "./duck-race/board"
+import { RaceBoard } from "./marble-race/board"
 import { useGameFullscreen } from "./use-game-fullscreen"
 import track from "./marble-race/race.module.css"
 
@@ -26,11 +26,6 @@ export default function RaceGame({ kind = "marble" }: { kind?: "marble" | "duck"
   const configuring = setup || !config
   return (
     <main ref={screen} data-duck={duck || undefined} data-presenting={presenting || undefined} data-racing={!configuring || undefined} className={`${styles.game} ${track.game}`}>
-      {configuring && (
-        <div className={`${styles.scene} ${track.setupScene}`} aria-hidden="true">
-          {duck ? <DuckPreview/> : <RacePreview/>}
-        </div>
-      )}
       <header className={`${styles.header} ${track.header}`}>
         <Link href="/dashboard/games" className={styles.back} aria-label={copy.back}><ArrowLeft/><span>{copy.back}</span></Link>
         <h1 className={styles.plaque}><Flag aria-hidden="true"/>{duck ? copy.duck : copy.race}</h1>
@@ -43,7 +38,7 @@ export default function RaceGame({ kind = "marble" }: { kind?: "marble" | "duck"
         {screenButton}
       </header>
       {configuring ? (
-        <FishingSetup game="race" initial={config} onStart={value => { setConfig(value); setSetup(false) }}/>
+        <FishingSetup game={duck ? "duck" : "race"} initial={config} onStart={value => { setConfig(value); setSetup(false) }}/>
       ) : <Round duck={duck} key={round} config={config} copy={copy} replay={called => {
         const used = new Set(called.map(index => config.students[index].id))
         const students = config.students.filter(student => !used.has(student.id))
@@ -62,13 +57,14 @@ function Round({ config, copy, replay, settings, duck }: {
   const [plan] = useState(() => planRace(config.students.length))
   const [gate, setGate] = useState<"ready" | "checking" | "retry" | "open">("ready")
   const [skipped, setSkipped] = useState(false)
-  const sound = useGameAudio()
+  const sound = useGameAudio(duck ? "duck" : "marble")
   const [ended, setEnded] = useState(false)
   const [running, setRunning] = useState(false)
   const [winners, setWinners] = useState<number[]>([])
   const [announced, setAnnounced] = useState(0)
   const onArrival = useCallback((next: number[]) => setWinners(old => [...old, ...next]), [])
   function release() {
+    sound.unlock()
     if (gate === "ready" && randomIndex(12) === 0) setGate("checking")
     else { setGate("open"); setRunning(true) }
   }
@@ -94,12 +90,14 @@ function Round({ config, copy, replay, settings, duck }: {
         <div className={track.actions}>
           <button type="button" className={styles.sound} aria-label={sound.enabled ? copy.soundOff : copy.soundOn} onClick={sound.toggle}>{sound.enabled ? <Volume2/> : <VolumeX/>}</button>
           {running && (!done || announcing) && <button className={styles.blueButton} onClick={() => {
+            sound.stop()
             setSkipped(true)
             setWinners(plan.order.slice(0, config.target))
             setAnnounced(config.target)
             sound.play("catch")
           }}>{copy.skip}</button>}
           {running && <button className={styles.quietButton} onClick={done ? settings : () => {
+            sound.stop()
             setSkipped(true)
             setAnnounced(winners.length)
             setEnded(true)

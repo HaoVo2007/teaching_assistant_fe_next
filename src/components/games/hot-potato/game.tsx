@@ -13,20 +13,7 @@ import styles from "../lucky-fishing/fishing.module.css"
 import track from "../marble-race/race.module.css"
 import scene from "./stage.module.css"
 import { arrange, drawStage } from "./art"
-import { fuseSeconds, planRound, revealAt, type Round } from "./round"
-
-export function PotatoPreview(){
-  const ref=useRef<HTMLCanvasElement>(null)
-  useEffect(()=>{
-    const p=ref.current?.getContext("2d")
-    if(!p)return
-    const ids=[0,1,2,3,4,5,6,7]
-    const ring=arrange(p,ids.map(()=>""),ids)
-    const pass={from:6,to:2,start:0,end:4,trick:"lob" as const}
-    return fitStage(p,()=>drawStage(p,ring,{target:2,passes:[pass],routes:[]},2,true),true)
-  },[])
-  return <canvas ref={ref} width={960} height={540} className="block h-full w-full object-cover" aria-hidden="true"/>
-}
+import { fuseSeconds, planRound, revealAt, sample, type Round } from "./round"
 
 export default function HotPotato(){
   const {locale}=useLanguage()
@@ -34,9 +21,8 @@ export default function HotPotato(){
   const [config,setConfig]=useState<FishingSetupValues>()
   const [playing,setPlaying]=useState(false)
   const {screen,presenting,screenButton}=useGameFullscreen(copy)
-  const sound=useGameAudio()
+  const sound=useGameAudio("potato")
   return <main ref={screen} data-racing={playing||undefined} data-presenting={presenting||undefined} className={`${styles.game} ${track.game} ${scene.game}`}>
-    {!playing && <div className={styles.scene}><PotatoPreview/></div>}
     <header className={`${styles.header} ${track.header}`}>
       <Link className={styles.back} href="/dashboard/games" aria-label={copy.back}><ArrowLeft/><span>{copy.back}</span></Link>
       <h1 className={styles.plaque}><Bomb/>{copy.potato}</h1>
@@ -45,13 +31,13 @@ export default function HotPotato(){
         <button className={styles.sound} aria-label={sound.enabled?copy.soundOff:copy.soundOn} aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>{screenButton}
       </div>
     </header>
-    {playing && config ? <Table config={config} sound={sound.play} settings={()=>setPlaying(false)}/> :
-      <FishingSetup initial={config} game="potato" onStart={value=>{setConfig(value);setPlaying(true)}}/>}
+    {playing && config ? <Table config={config} sound={sound.play} stop={sound.stop} settings={()=>setPlaying(false)}/> :
+      <FishingSetup initial={config} game="potato" onStart={value=>{sound.unlock();setConfig(value);setPlaying(true)}}/>}
   </main>
 }
 
 type Phase="ready"|"running"|"paused"|"result"|"summary"
-function Table({config,sound,settings}:{config:FishingSetupValues;sound:ReturnType<typeof useGameAudio>["play"];settings:()=>void}){
+function Table({config,sound,stop,settings}:{stop:()=>void;config:FishingSetupValues;sound:ReturnType<typeof useGameAudio>["play"];settings:()=>void}){
   const {locale}=useLanguage(), copy=gamesCopy[locale]
   const [picked,setPicked]=useState<number[]>([])
   const [phase,setPhase]=useState<Phase>("ready")
@@ -70,6 +56,7 @@ function Table({config,sound,settings}:{config:FishingSetupValues;sound:ReturnTy
   }
   function reveal(){
     if(!plan.current || committed.current)return
+    stop()
     committed.current=true
     elapsed.current=revealAt
     const winner=roster[plan.current.target]
@@ -97,7 +84,16 @@ function Table({config,sound,settings}:{config:FishingSetupValues;sound:ReturnTy
       const t=elapsed.current
       const tick=Math.floor(t*(t<10?2:t<17?3:4))
       if(t>=fuseSeconds && before<fuseSeconds)play("splash")
-      else if(t<fuseSeconds && tick!==beat){beat=tick;play(t<15 && tick%4===0?"melody":tick%3===0?"bounce":"click")}
+      else if(t<fuseSeconds && plan.current){
+        const previous=sample(plan.current,before), current=sample(plan.current,t)
+        if(current.flight>0 && previous.flight===0)play("pass")
+        if(current.flight===1 && previous.flight<1)play("receive")
+        if(tick!==beat){
+          beat=tick
+          if(t<15 && tick%4===0)play("melody",[1,1.25,1.5,1.125][Math.floor(tick/4)%4])
+          else play(tick%3===0?"bounce":"click",1+.22*t/fuseSeconds)
+        }
+      }
       paint()
       if(t>=revealAt)onReveal()
       else id=requestAnimationFrame(frame)
@@ -112,11 +108,11 @@ function Table({config,sound,settings}:{config:FishingSetupValues;sound:ReturnTy
     <div className={track.actions}>
       {phase==="ready" && <button className={styles.goldButton} onClick={start}><Play/>{copy.potatoStart}</button>}
       {(phase==="running"||phase==="paused") && <>
-        <button className={styles.blueButton} onClick={()=>setPhase(phase==="running"?"paused":"running")}>{phase==="running"?<Pause/>:<Play/>}{phase==="running"?copy.potatoPause:copy.potatoResume}</button>
+        <button className={styles.blueButton} onClick={()=>{stop();setPhase(phase==="running"?"paused":"running")}}>{phase==="running"?<Pause/>:<Play/>}{phase==="running"?copy.potatoPause:copy.potatoResume}</button>
         <button className={styles.quietButton} onClick={reveal}>{copy.skip}</button>
       </>}
       {phase==="result" && picked.length<config.target && <button className={styles.goldButton} onClick={start}>{copy.potatoNext}</button>}
-      {phase!=="summary" ? <button className={styles.quietButton} onClick={()=>setPhase("summary")}>{copy.finish}</button> :
+      {phase!=="summary" ? <button className={styles.quietButton} onClick={()=>{stop();setPhase("summary")}}>{copy.finish}</button> :
         <><button className={styles.blueButton} onClick={()=>{setPicked([]);setRoster(config.students.map((_,i)=>i));plan.current=null;elapsed.current=0;setPhase("ready")}}>{copy.replay}</button>
         <button className={styles.quietButton} onClick={settings}>{copy.settings}</button></>}
     </div>
