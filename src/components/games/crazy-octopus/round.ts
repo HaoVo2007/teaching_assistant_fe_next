@@ -3,10 +3,10 @@ import { ease, mix, randomIndex } from "../round-plan"
 export type Point = { x: number; y: number }
 type Miss = {
   diver: number; arm: number; point: Point; style: "spin" | "kick"
-  lunge: number; grip: number; escape: number; end: number
+  lunge: number; grip: number; escape: number; leaveAt: number; end: number
 }
 
-export const beats = { arrival: 5, scatter: 7, pursuit: 10.1, split: 12.35 } as const
+export const beats = { arrival: 5, scatter: 7, pursuit: 9.45, firstLunge: 10.6 } as const
 export const revealPoint = { x: 480, y: 183 }
 const finalGripPoint = { x: 672, y: 214 }
 const holdoutPositions = [
@@ -16,27 +16,39 @@ const holdoutPositions = [
 
 export function attempt(target: number, count: number) {
   const missCount = count > 1 ? 1 + randomIndex(Math.min(3, count - 1)) : 0
-  const maxHoldouts = Math.min(5, count)
-  const holdoutCount = missCount + 1 + randomIndex(maxHoldouts - missCount)
+  const holdoutCount = Math.min(5, count)
   const pool = Array.from({ length: count }, (_, index) => index).filter(index => index !== target)
   const holdouts = [target]
   while (holdouts.length < holdoutCount) {
     holdouts.push(pool.splice(randomIndex(pool.length), 1)[0])
   }
 
+  const groupSize = Math.max(1, Math.ceil(pool.length / 5))
+  const departures = new Map(pool.map((diver, order) => {
+    const group = Math.floor(order / groupSize)
+    const start = beats.scatter + .22 + group * .79 + (order % groupSize) * .085
+    const end = start + 3.05 + diver % 7 * .19
+    return [diver, { start, end }] as const
+  }))
+
+  const departuresEnd = Math.max(0, ...Array.from(departures.values(), departure => departure.end))
+  let refocus: number = beats.firstLunge
   const misses: Miss[] = holdouts.slice(1, 1 + missCount).map((diver, index) => {
-    const lunge = beats.split + index * 3.3
+    const lunge = refocus
+    const escape = lunge + 1.95
+    const leaveAt = Math.max(escape + .65, departuresEnd + .18)
+    const end = Math.max(lunge + 3.3, leaveAt + .58)
+    refocus = end
     const right = index === 1
     return {
       diver, arm: right ? 7 : 3 - (index === 2 ? 1 : 0),
       point: { x: right ? 691 : 275 + index * 35, y: 219 + index * 19 },
       style: randomIndex(2) === 0 ? "spin" : "kick",
-      lunge, grip: lunge + .94, escape: lunge + 1.95, end: lunge + 3.3,
+      lunge, grip: lunge + .94, escape, leaveAt, end,
     }
   })
-  const refocus = beats.split + misses.length * 3.3
   return {
-    target, holdouts, misses,
+    target, holdouts, departures, misses,
     final: { refocus, lunge: refocus + 1.3, grip: refocus + 2.2, present: refocus + 4.1, reveal: refocus + 5.1 },
   }
 }
@@ -76,7 +88,8 @@ function explore(home: Point, index: number, time: number): Point {
 
 function chasePosition(home: Point, index: number, time: number, plan: Attempt | null): Point {
   if (!plan) return explore(home, index, time)
-  const reaction = beats.scatter + index % 5 * .13
+  const departure = plan.departures.get(index)
+  const reaction = departure?.start ?? beats.scatter + index % 5 * .13
   if (time <= reaction) return explore(home, index, time)
   const start = explore(home, index, reaction)
   const elapsed = time - reaction
@@ -88,7 +101,7 @@ function chasePosition(home: Point, index: number, time: number, plan: Attempt |
       x: position.x + Math.sin(time * 1.65 + lane * 1.4) * 39,
       y: position.y + Math.cos(time * 1.36 + lane) * 24,
     }
-    const moving = tween(start, patrol, elapsed / (beats.split - reaction))
+    const moving = tween(start, patrol, elapsed / (beats.firstLunge - reaction))
     const miss = plan.misses.find(item => item.diver === index)
     if (miss && time >= miss.lunge) {
       if (time < miss.grip) return tween(moving, miss.point, (time - miss.lunge) / (miss.grip - miss.lunge))
@@ -96,8 +109,10 @@ function chasePosition(home: Point, index: number, time: number, plan: Attempt |
       const pull = tween(miss.point, { x: miss.point.x - side * 43, y: miss.point.y + 51 }, (time - miss.grip) / (miss.escape - miss.grip))
       const struggle = pulse(time, miss.grip, miss.escape - miss.grip)
       if (time < miss.escape) return { x: pull.x + Math.sin(time * 22) * struggle * 5, y: pull.y + Math.cos(time * 16) * struggle * 5 }
+      const edge = { x: side < 0 ? 68 : 892, y: 95 + lane * 25 }
+      if (time < miss.leaveAt) return tween(pull, edge, (time - miss.escape) / (miss.leaveAt - miss.escape))
       const exit = { x: side < 0 ? -100 : 1060, y: 77 + lane * 26 }
-      return tween(pull, exit, (time - miss.escape) / (miss.end - miss.escape))
+      return tween(edge, exit, (time - miss.leaveAt) / (miss.end - miss.leaveAt))
     }
     const final = plan.final
     if (index === plan.target && time >= final.refocus) {
@@ -122,20 +137,14 @@ function chasePosition(home: Point, index: number, time: number, plan: Attempt |
     { x: 120 + index % 8 * 101, y: -88 },
     { x: index % 8 * 95 + 100, y: 625 },
   ][side]
-  const duration = 3.1 + index % 9 * .2
-  const swerve = pulse(elapsed, .35, 3.3)
-  const direction = index % 2 === 0 ? 1 : -1
-  const push = pulse(time, 10.65 + index % 3 * .3, 1.22)
-  const progress = elapsed / duration
-  const point = tween(start, exit, progress)
-  // Once a diver is on the final stretch to an edge, they continue out
-  // of view without another dodge sending them back onto the stage.
-  if (progress >= .68) return point
-  const steering = 1 - ease((progress - .4) / .28)
-  return {
-    x: point.x + direction * (Math.sin(elapsed * 2) * swerve * 36 + push * 35) * steering,
-    y: point.y + (Math.cos(elapsed * 2.6 + index) * swerve * 28 - push * 26) * steering,
-  }
+  const duration = departure ? departure.end - departure.start : 3.6
+  const progress = Math.min(1, elapsed / duration)
+  // Start gently, then keep swimming until fully beyond the edge.
+  const travel = progress * progress * (2 - progress)
+  const x = start.x + (exit.x - start.x) * travel
+  const y = start.y + (exit.y - start.y) * travel
+  const swerve = pulse(progress, 0, .72) * Math.cos(index * 1.4 + Math.PI * 2 * progress)
+  return { x: x + swerve * 18, y: y + swerve * 15 }
 }
 
 export function sampleDiver(home: Point, index: number, time: number, plan: Attempt | null) {
@@ -145,7 +154,7 @@ export function sampleDiver(home: Point, index: number, time: number, plan: Atte
   const miss = plan?.misses.find(item => item.diver === index && time >= item.grip && time < item.escape)
   const firstGrip = !!miss
   const finalGrip = !!plan && index === plan.target && time >= plan.final.grip
-  const divingFast = !!plan && time >= beats.scatter
+  const divingFast = !!plan && time >= (plan.departures.get(index)?.start ?? beats.scatter)
   const dx = next.x - previous.x
   const dy = next.y - previous.y
   const facing = miss ? (miss.point.x < 480 ? -1 : 1) : finalGrip ? 1 : dx < 0 ? -1 : 1

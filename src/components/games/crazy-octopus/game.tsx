@@ -12,7 +12,7 @@ const octopus: SelectionGame<Attempt> = {
   start: "octopusStart",
   next: "octopusNext",
   attempt,
-  timeline: ({ misses, holdouts, final }) => ({
+  timeline: ({ misses, final }) => ({
     revealAt: final.reveal,
     cues: [
       [2, "approach"], [beats.arrival, "lift"], [beats.scatter, "splash"], [beats.pursuit, "lift"],
@@ -22,11 +22,11 @@ const octopus: SelectionGame<Attempt> = {
     dialogue: [
       { at: 0, line: { vi: "Các thợ lặn nhí đang khám phá rạn san hô!", en: "The young divers are exploring the reef!" } },
       { at: beats.arrival, line: { vi: "Ồ! Bạch tuộc trồi lên từ hang đá kìa!", en: "Look! The octopus is coming out of its cave!" } },
-      { at: beats.scatter, line: { vi: "Bơi mau! Các thợ lặn tản ra tìm lối thoát.", en: "Swim! The divers are scattering." } },
+      { at: beats.scatter, line: { vi: "Từng tốp thợ lặn bơi tản ra tìm lối thoát.", en: "The divers are swimming away in small groups." } },
       { at: beats.pursuit, line: { vi: "Xúc tu đang quét ngang để chặn đường!", en: "The tentacles are sweeping across the reef!" } },
       ...misses.flatMap(({ lunge, grip, escape }, index) => [
         { at: lunge, line: index === 0
-          ? { vi: "Còn " + holdouts.length + " thợ lặn! Xúc tu đang lao tới!", en: holdouts.length + " divers remain! Here comes a tentacle!" }
+          ? { vi: "Các bạn vẫn đang bơi tản ra. Xúc tu đã lao tới!", en: "The divers are still swimming away. Here comes a tentacle!" }
           : { vi: "Bạch tuộc quay sang đuổi một bạn khác!", en: "The octopus is chasing another diver!" } },
         { at: grip, line: { vi: "Một bạn đang vùng vẫy để thoát!", en: "A diver is trying to wriggle free!" } },
         { at: escape, line: { vi: `Hụt lần ${index + 1}! Bạn ấy bơi thoát rồi!`, en: `Miss ${index + 1}! The diver swam away!` } },
