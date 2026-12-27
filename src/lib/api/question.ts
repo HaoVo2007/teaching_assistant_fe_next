@@ -1,3 +1,4 @@
+import { appendScopeFilters, type QuestionScope, type ScopeFilterQuery, type CurriculumMetadata } from "./question-scope"
 import { ApiResponse } from "./types"
 import { ApiRequestError } from "./errors";
 
@@ -30,7 +31,7 @@ export const subjectCodes = [
   export type MatchPair = { left_id: string; right_id: string }
   export type OrderingItem = { id: string; text: string }
   
-  export type Question = {
+  export type Question = CurriculumMetadata & {
     id: string
     type: QuestionType
     subject: SubjectCode
@@ -52,40 +53,20 @@ export const subjectCodes = [
     explanation?: {
       text: string
     }
-    correct_rate: number
-    total_answer: number
+    scope?: QuestionScope | "" | null
+    lesson?: string
+    learning_objective?: string
+    review_status?: string
+    source_references?: string[]
+    correct_rate?: number
+    total_answer?: number
     created_by: string
     created_at: string
     updated_at: string
   }
 
   export type QuestionSummary = {
-    question: {
-      id: string
-      type: QuestionType
-      subject: SubjectCode
-      grade: GradeCode
-      difficulty: DifficultyCode
-      content: {
-        question: string
-        options?: string[]
-        left_items?: MatchItem[]
-        right_items?: MatchItem[]
-        items?: OrderingItem[]
-      }
-      answer: {
-        correct_index?: number
-        correct_bool?: boolean
-        pairs?: MatchPair[]
-        correct_order?: string[]
-      }
-      explanation?: {
-        text: string
-      } | null
-      created_by: string
-      created_at: string
-      updated_at: string
-    }
+    question: Question
     usage: {
       in_question_set: boolean
       in_submission: boolean
@@ -144,7 +125,7 @@ export const subjectCodes = [
   
   export type CreatedAtSort = "desc_created_at" | "asc_created_at"
 
-  export type QuestionQuery = {
+  export type QuestionQuery = ScopeFilterQuery & {
     page_index: number
     page_size: number
     question_type?: QuestionType
@@ -184,17 +165,14 @@ export const subjectCodes = [
         params.set("sort_by", query.sort_by)
     }
 
+    appendScopeFilters(params, query)
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/questions?${params.toString()}`, {
         headers: {
             "Authorization": `Bearer ${token}`
         }
     })
 
-    const result = await response.json() as ApiResponse<QuestionListResponse>
-    if (!result.success) {
-        throw new ApiRequestError(result.message, result.error.code)
-    }
-    return result.data
+    return readJson<QuestionListResponse>(response)
 
   }
 
@@ -205,11 +183,7 @@ export const subjectCodes = [
         }
     })
 
-    const result = await response.json() as ApiResponse<Question>
-    if (!result.success) {
-        throw new ApiRequestError(result.message, result.error.code)
-    }
-    return result.data
+    return readJson<Question>(response)
   }
 
   export type QuestionInput =
@@ -259,11 +233,7 @@ export const subjectCodes = [
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-    const result = (await response.json()) as ApiResponse<null>
-    if (!result.success) {
-      throw new ApiRequestError(result.message, result.error.code)
-    }
-    return result.data
+    return readJson<null>(response)
   }
 
   export function createQuestion(body: QuestionInput, token: string) {
@@ -332,9 +302,7 @@ export const subjectCodes = [
         Authorization: `Bearer ${token}`
       }
     })
-    const result = await response.json() as ApiResponse<QuestionSummary>
-    if (!result.success) throw new ApiRequestError(result.message, result.error.code)
-    return result.data
+    return readJson<QuestionSummary>(response)
   }
 
 const importFileLimit = 100 * 1024 * 1024
@@ -374,6 +342,7 @@ function xlsxFileName(header: string | null) {
 }
 
 async function readJson<T>(response: Response) {
+  if (response.status === 403) throw new ApiRequestError("Forbidden", "QUESTION_FORBIDDEN")
   const result = (await response.json()) as ApiResponse<T>
   if (!result.success) throw new ApiRequestError(result.message, result.error.code)
   return result.data

@@ -22,14 +22,17 @@ import {
 } from "@/lib/i18n/question-bank-copy"
 import { useLanguage } from "@/lib/i18n/language"
 import { getToken } from "@/lib/api/auth"
+import { translateError } from "@/lib/i18n/dictionaries"
+import { effectiveScope } from "@/lib/api/question-scope"
 import { ApiRequestError } from "@/lib/api/errors"
+import { QuestionMetadata, ScopeBadge, VerificationBadge } from "./question-scope"
 import { getQuestionSummary, type QuestionSummary } from "@/lib/api/question"
 import { orderAnswerText } from "@/lib/ordering"
 
 const optionLetters = ["A", "B", "C", "D", "E", "F", "G", "H"]
 
 export function QuestionDetailView({ questionId }: { questionId: string }) {
-  const { locale, t} = useLanguage()
+  const { locale } = useLanguage()
   const copy = questionBankCopy[locale]
   const summaryQuery = useQuery({
     queryKey: ["question-summary", questionId],
@@ -42,7 +45,8 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
 
   const summary = summaryQuery.data ?? null
   const question = summaryQuery.data?.question ?? null
-  const stats = summaryQuery.data?.stats ?? null
+  const shared = question && effectiveScope(question.scope) === "shared"
+  const stats = shared ? null : summaryQuery.data?.stats ?? null
   const usage = summaryQuery.data?.usage ?? null
   const options = question?.content.options ?? []
   const correctLetter = optionLetters[question?.answer.correct_index ?? 0] ?? "A"
@@ -56,7 +60,7 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
   const rate = stats ? percentOf(stats.correct_rate) : null
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="@container flex min-w-0 flex-col gap-5">
       <div>
         <Link href="/dashboard/questions" className="inline-flex items-center gap-1 text-sm font-bold text-[#2f9d32]">
           <ChevronLeft className="size-4" />
@@ -66,11 +70,16 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
         <p className="mt-2 text-sm font-medium text-[#8b938c]">{copy.detailLead}</p>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)]">
-        <section className="rounded-[24px] border border-[#eef3ee] bg-white p-5 shadow-[0_8px_24px_rgba(40,80,40,0.04)]">
+      {summaryQuery.isError && <p role="alert" className="text-sm font-bold text-destructive">
+        {translateError(locale, summaryQuery.error instanceof ApiRequestError ? summaryQuery.error.code : undefined)}
+      </p>}
+      <div className="grid items-start gap-5 @min-[49rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)]">
+        <section className="min-w-0 rounded-[24px] border border-[#eef3ee] bg-white p-4 shadow-[0_8px_24px_rgba(40,80,40,0.04)] sm:p-5">
           {question ? (
             <>
               <div className="flex flex-wrap items-center gap-2">
+                <ScopeBadge scope={question.scope} />
+                <VerificationBadge status={question.review_status} />
                 <span className="inline-flex h-6 items-center rounded-full bg-[#e7f6e4] px-2.5 text-xs font-bold text-[#3d8f2e]">
                   {copy.subjects[question.subject]}
                 </span>
@@ -84,7 +93,7 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
                   {questionTypeLabel(copy, question.type)}
                 </span>
               </div>
-              <p className="mt-4 text-lg font-extrabold text-[#1c1c1c]">{question.content.question}</p>
+              <p className="mt-4 wrap-break-word text-lg font-extrabold text-[#1c1c1c]">{question.content.question}</p>
               {question.type === "multiple_choice" ? (
                 <ul className="mt-4 flex flex-col gap-2">
                   {options.map((option, index) => {
@@ -98,11 +107,11 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
                             : "flex items-center gap-3 rounded-2xl border border-[#ececec] px-3 py-2 text-sm font-semibold text-[#4b5563]"
                         }
                       >
-                        <span className="grid size-7 place-items-center rounded-lg bg-white text-xs font-extrabold text-[#9aa39a]">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white text-xs font-extrabold text-[#9aa39a]">
                           {optionLetters[index] ?? index + 1}
                         </span>
-                        <span className="min-w-0 flex-1">{option}</span>
-                        {correct ? <Check className="size-4" /> : null}
+                        <span className="min-w-0 flex-1 wrap-break-word">{option}</span>
+                        {correct ? <Check className="size-4 shrink-0" /> : null}
                       </li>
                     )
                   })}
@@ -121,6 +130,7 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
                   {question.explanation.text}
                 </p>
               ) : null}
+              {!shared && <QuestionMetadata item={question} curriculumOnly detail />}
               <p className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#8b938c]">
                 <CalendarDays className="size-4" />
                 {formatDay(question.created_at, locale)}
@@ -136,11 +146,19 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
           )}
         </section>
 
-        <section className="rounded-[24px] border border-[#eef3ee] bg-white p-5 shadow-[0_8px_24px_rgba(40,80,40,0.04)]">
+        {shared ? (
+          <section className="min-w-0 rounded-[24px] border border-[#eef3ee] bg-white p-4 shadow-[0_8px_24px_rgba(40,80,40,0.04)] sm:p-5">
+            <h2 className="text-base font-extrabold text-[#1c1c1c]">{locale === "vi" ? "Thông tin câu hỏi" : "Question information"}</h2>
+            <div className="mt-3"><QuestionMetadata item={question} curriculumOnly detail /></div>
+            <p className="mt-3 rounded-xl bg-[#f3f4f6] p-3 text-sm text-muted-foreground">
+              {locale === "vi" ? "Chưa có số liệu thống kê cho câu hỏi công khai." : "Statistics are unavailable for public questions."}
+            </p>
+          </section>
+        ) : <section className="@container min-w-0 rounded-[24px] border border-[#eef3ee] bg-white p-4 shadow-[0_8px_24px_rgba(40,80,40,0.04)] sm:p-5">
           <h2 className="text-base font-extrabold text-[#1c1c1c]">{copy.accuracy}</h2>
-          <div className="mt-4 flex items-center gap-4">
+          <div className="mt-4 flex flex-col items-start gap-4 @min-[16rem]:flex-row @min-[16rem]:items-center">
             <RateRing rate={rate} />
-            <div className="grid flex-1 grid-cols-2 gap-3">
+            <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-3">
               <Metric label={copy.detailCorrectCount} value={stats ? String(stats.correct_count) : "—"} tone="text-[#22a34a]" />
               <Metric label={copy.detailIncorrectCount} value={stats ? String(stats.incorrect_count) : "—"} tone="text-[#d64545]" />
               <Metric label={copy.answersShort} value={stats ? String(stats.submission_count) : "—"} tone="text-[#1c1c1c]" />
@@ -149,7 +167,7 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
           </div>
           <div className="mt-5">
             <SplitBar classCount={stats?.class_submission_count ?? null} publicCount={stats?.public_submission_count ?? null} />
-            <div className="mt-2 flex justify-between text-xs font-semibold text-[#7d8a78]">
+            <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-semibold text-[#7d8a78]">
               <span>{copy.detailClassAnswers}: {stats ? stats.class_submission_count : "—"}</span>
               <span>{copy.detailPublicAnswers}: {stats ? stats.public_submission_count : "—"}</span>
             </div>
@@ -162,10 +180,10 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
               <Flag on={usage.can_delete} label={usage.can_delete ? copy.detailCanDelete : copy.detailCannotDelete} />
             </div>
           ) : null}
-        </section>
+        </section>}
       </div>
 
-      <section className="rounded-[24px] border border-[#eef3ee] bg-white p-5 shadow-[0_8px_24px_rgba(40,80,40,0.04)]">
+      {!shared && <><section className="rounded-[24px] border border-[#eef3ee] bg-white p-5 shadow-[0_8px_24px_rgba(40,80,40,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-extrabold text-[#1c1c1c]">{copy.detailChart}</h2>
           <div className="flex items-center gap-4 text-xs font-bold text-[#6b7280]">
@@ -206,7 +224,7 @@ export function QuestionDetailView({ questionId }: { questionId: string }) {
             badge: item.is_public ? copy.detailPublic : copy.detailClasswork,
           }))}
         />
-      </section>
+      </section></>}
     </div>
   )
 }
@@ -364,7 +382,7 @@ function RateRing({ rate }: { rate: number | null }) {
   const value = rate == null ? 0 : Math.max(0, Math.min(100, rate))
   const dash = (value / 100) * circumference
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+    <svg className="shrink-0" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
       <circle cx={center} cy={center} r={radius} fill="none" stroke="#e7f3e7" strokeWidth={stroke} />
       {rate != null ? (
         <circle

@@ -2,10 +2,17 @@
 
 import { Search, X } from "lucide-react"
 import { cn } from "cn"
-import { useId, type ComponentProps } from "react"
+import { useId, useState, type ComponentProps } from "react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export const questionFilterLabelClass = "text-[13px] font-semibold text-[#8b938c]"
+
+export function useFilterPage(filters: readonly (string | number | boolean)[]) {
+  const key = JSON.stringify(filters)
+  const [page, setPage] = useState({ key, index: 1 })
+  if (page.key !== key) setPage({ key, index: 1 })
+  return [page.key === key ? page.index : 1, (index: number) => setPage({ key, index })] as const
+}
 
 export function QuestionFilterSearch({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
   return (
@@ -45,8 +52,8 @@ export function QuestionFilterSelect<Value extends string>({
       <Select value={value} items={options} disabled={disabled} onValueChange={(next) => {
         if (next !== null) onChange(next)
       }}>
-        <SelectTrigger id={id} size="sm" className="w-full border-[#e8e8e8] bg-white font-bold normal-case tracking-normal shadow-none">
-          <SelectValue />
+        <SelectTrigger id={id} size="sm" className="w-full min-w-0 border-[#e8e8e8] bg-white font-bold normal-case tracking-normal shadow-none">
+          <SelectValue className="block! min-w-0 truncate" />
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (

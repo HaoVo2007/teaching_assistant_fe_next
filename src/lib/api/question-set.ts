@@ -1,12 +1,16 @@
+import { appendScopeFilters, type QuestionScope, type ScopeFilterQuery, type CurriculumMetadata } from "./question-scope"
 import { ApiRequestError } from "./errors"
 import { type CreatedAtSort, type GradeCode, type Question, type QuestionInput, type SubjectCode } from "./question"
 import { type ApiResponse } from "./types"
 
-export type QuestionSetItem = {
+export type QuestionSetItem = CurriculumMetadata & {
   id: string
   title: string
   description: string | null
   questions: Question[]
+  scope?: QuestionScope | "" | null
+  subject?: SubjectCode
+  kind?: string
   created_at: string
   updated_at: string
 }
@@ -18,10 +22,11 @@ export type QuestionSetListMeta = {
   total_pages: number
 }
 
-export type QuestionSetListQuery = {
+export type QuestionSetListQuery = ScopeFilterQuery & {
   page_index: number
   page_size: number
   title?: string
+  subject?: SubjectCode
   sort_by?: CreatedAtSort
 }
 
@@ -95,6 +100,7 @@ export type SaveLlmQuestionSetInput = {
 }
 
 async function readResult<T>(response: Response) {
+  if (response.status === 403) throw new ApiRequestError("Forbidden", "QUESTION_SET_FORBIDDEN")
   const result = (await response.json()) as ApiResponse<T>
   if (!result.success) throw new ApiRequestError(result.message, result.error.code)
   return result.data
@@ -115,6 +121,8 @@ export async function listQuestionSets(query: QuestionSetListQuery, token: strin
   const title = query.title?.trim()
   if (title) params.set("title", title)
   if (query.sort_by) params.set("sort_by", query.sort_by)
+  if (query.subject) params.set("subject", query.subject)
+  appendScopeFilters(params, query)
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/question-sets?${params.toString()}`, {
     headers: { Authorization: `Bearer ${token}` },
   })

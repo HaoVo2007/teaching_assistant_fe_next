@@ -1,13 +1,14 @@
 "use client"
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { QuestionAnswer } from "@/components/dashboard/homework-questions"
-import { QuestionFilterSelect, QuestionFilterSummary } from "@/components/dashboard/question-filters"
+import { QuestionSetPicker } from "./question-set-picker"
+import { QuestionFilterSelect, QuestionFilterSummary, useFilterPage } from "@/components/dashboard/question-filters"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -15,12 +16,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { type ScopeSelection } from "@/lib/api/question-scope"
+import { QuestionMetadata, ScopeBadge, ScopeFilter, VerificationBadge, scopeFilterSummary } from "./question-scope"
 import { getToken } from "@/lib/api/auth"
 import { listClasses } from "@/lib/api/class"
 import { ApiRequestError } from "@/lib/api/errors"
 import { createHomework, homeworkDetail, updateHomework } from "@/lib/api/homework"
 import { difficultyCodes, gradeCodes, listQuestions, questionTypes, subjectCodes, type DifficultyCode, type GradeCode, type Question, type QuestionQuery, type QuestionType, type SubjectCode } from "@/lib/api/question"
-import { listQuestionSets, questionSetDetail } from "@/lib/api/question-set"
+import { questionSetDetail } from "@/lib/api/question-set"
 import { translateError } from "@/lib/i18n/dictionaries"
 import { homeworkCopy } from "@/lib/i18n/homework-copy"
 import { useLanguage } from "@/lib/i18n/language"
@@ -43,20 +46,13 @@ export function HomeworkEditor({ homeworkId }: { homeworkId?: string }) {
   const [selected, setSelected] = useState<Question[]>([])
   const [openIds, setOpenIds] = useState<string[]>([])
   const [source, setSource] = useState<"questions" | "sets">("questions")
-  const [ready, setReady] = useState(!homeworkId)
-  const [loadedId, setLoadedId] = useState(homeworkId)
-  const visit = useRef({ id: homeworkId ?? "", at: Date.now(), seeded: !homeworkId })
-  if (loadedId !== homeworkId) {
-    setLoadedId(homeworkId)
-    setReady(!homeworkId)
-  }
-  if (visit.current.id !== (homeworkId ?? "")) {
-    visit.current = { id: homeworkId ?? "", at: Date.now(), seeded: !homeworkId }
-  }
+  const [loadedId, setLoadedId] = useState<string>()
+  const ready = !homeworkId || loadedId === homeworkId
 
   const detail = useQuery({
     queryKey: ["homework", homeworkId],
     enabled: editing,
+    refetchOnMount: "always",
     queryFn: () => {
       const token = getToken()
       if (!token || !homeworkId) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
@@ -64,18 +60,15 @@ export function HomeworkEditor({ homeworkId }: { homeworkId?: string }) {
     },
   })
 
-  useEffect(() => {
-    if (!editing || !detail.data || visit.current.seeded) return
-    if (detail.dataUpdatedAt < visit.current.at) return
-    visit.current.seeded = true
+  if (editing && !ready && detail.isFetchedAfterMount && detail.isSuccess && !detail.isFetching) {
+    setLoadedId(homeworkId)
     setTitle(detail.data.title)
     setDescription(detail.data.description ?? "")
     setIsPublic(detail.data.is_public)
     setClassId(detail.data.class_id)
     setDueDate(detail.data.due_date || "")
     setSelected(detail.data.questions ?? [])
-    setReady(true)
-  }, [editing, detail.data, detail.dataUpdatedAt])
+  }
 
   const classes = useQuery({
     queryKey: ["classes", "homework-create"],
@@ -136,12 +129,19 @@ export function HomeworkEditor({ homeworkId }: { homeworkId?: string }) {
     onSuccess: (detail) => {
       const incoming = detail.questions ?? []
       const known = new Set(selected.map((item) => item.id))
-      const extra = incoming.filter((item) => !known.has(item.id))
+      const extra = incoming.filter((item) => {
+        if (known.has(item.id)) return false
+        known.add(item.id)
+        return true
+      })
       if (extra.length === 0) {
         toast.message(copy.skippedAll)
         return
       }
-      setSelected((current) => [...current, ...extra])
+      setSelected((current) => {
+        const currentIds = new Set(current.map((item) => item.id))
+        return [...current, ...extra.filter((item) => !currentIds.has(item.id))]
+      })
       toast.success(copy.addedFromSet.replace("{count}", String(extra.length)))
     },
     onError: (error) => {
@@ -228,7 +228,7 @@ export function HomeworkEditor({ homeworkId }: { homeworkId?: string }) {
               onAdd={(question) => setSelected((current) => current.some((item) => item.id === question.id) ? current : [...current, question])}
             />
           ) : (
-            <SetSource locale={locale} pending={addSet.isPending} onAdd={(id) => addSet.mutate(id)} />
+            <QuestionSetPicker pending={addSet.isPending} onAdd={(id) => addSet.mutate(id)} />
           )}
         </section>
 
@@ -338,19 +338,20 @@ function QuestionSource({
   const copy = homeworkCopy[locale]
   const bank = questionBankCopy[locale]
   const [name, setName] = useState("")
+  const [scope, setScope] = useState<ScopeSelection>("all")
   const [type, setType] = useState<QuestionType | "all">("all")
   const [subject, setSubject] = useState<SubjectCode | "all">("all")
   const [grade, setGrade] = useState<GradeCode | "all">("all")
   const [difficulty, setDifficulty] = useState<DifficultyCode | "all">("all")
   const [pageSize, setPageSize] = useState(10)
-  const [pageIndex, setPageIndex] = useState(1)
   const questionName = useDebouncedValue(name, 300)
   const selected = new Set(selectedIds)
-  useEffect(() => { setPageIndex(1) }, [questionName, type, subject, grade, difficulty, pageSize])
+  const [pageIndex, setPageIndex] = useFilterPage([scope, questionName, type, subject, grade, difficulty, pageSize])
   const query: QuestionQuery = {
     page_index: pageIndex,
     page_size: pageSize,
     question_name: questionName,
+    scope: scope === "all" ? undefined : scope,
     question_type: type === "all" ? undefined : type,
     subject: subject === "all" ? undefined : subject,
     grade: grade === "all" ? undefined : grade,
@@ -358,6 +359,7 @@ function QuestionSource({
     sort_by: "desc_created_at",
   }
   const activeFilters = [
+    scopeFilterSummary(locale, scope),
     name.trim() ? { key: "name", label: bank.search, value: name.trim() } : null,
     type !== "all" ? { key: "type", label: bank.type, value: questionTypeLabel(bank, type) } : null,
     subject !== "all" ? { key: "subject", label: bank.subject, value: bank.subjects[subject] } : null,
@@ -367,6 +369,7 @@ function QuestionSource({
 
   function clearFilters() {
     setName("")
+    setScope("all")
     setType("all")
     setSubject("all")
     setGrade("all")
@@ -374,7 +377,6 @@ function QuestionSource({
   }
   const questions = useQuery({
     queryKey: ["questions", "homework-picker", query],
-    placeholderData: keepPreviousData,
     queryFn: () => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
@@ -395,7 +397,8 @@ function QuestionSource({
         <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#b0b7b0]" />
         <input value={name} placeholder={bank.searchPlaceholder} aria-label={bank.search} onChange={(event) => setName(event.target.value)} className="h-12 w-full rounded-2xl bg-[#f5f6f7] pr-4 pl-11 text-[15px] font-medium outline-none" />
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <ScopeFilter value={scope} onChange={setScope} />
         <QuestionFilterSelect label={bank.type} value={type} options={[{ value: "all", label: bank.allTypes }, ...questionTypes.map((item) => ({ value: item, label: questionTypeLabel(bank, item) }))]} onChange={setType} />
         <QuestionFilterSelect label={bank.subject} value={subject} options={[{ value: "all", label: bank.allSubjects }, ...subjectCodes.map((item) => ({ value: item, label: bank.subjects[item] }))]} onChange={setSubject} />
         <QuestionFilterSelect label={bank.grade} value={grade} options={[{ value: "all", label: bank.allGrades }, ...gradeCodes.map((item) => ({ value: item, label: gradeLabel(bank, item) }))]} onChange={setGrade} />
@@ -415,7 +418,8 @@ function QuestionSource({
             return (
               <li key={item.id} className="flex items-start gap-3 rounded-2xl border border-[#eef3ee] px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#8b938c]">{questionTypeLabel(bank, item.type)} · {bank.subjects[item.subject]}</p>
+                  <div className="flex flex-wrap gap-1.5"><ScopeBadge scope={item.scope} /><VerificationBadge status={item.review_status} /></div>
+                  <QuestionMetadata item={item} />
                   <p className="mt-1 text-sm font-bold text-[#1c1c1c]">{item.content.question}</p>
                 </div>
                 <Button type="button" size="icon-sm" variant={added ? "outline" : "default"} aria-label={copy.add} disabled={added} onClick={() => onAdd(item)}>
@@ -440,62 +444,6 @@ function QuestionSource({
           </div>
         </div>
       </div>
-    </div>
-  )
-}
-
-function SetSource({ locale, pending, onAdd }: { locale: "vi" | "en"; pending: boolean; onAdd: (id: string) => void }) {
-  const { t } = useLanguage()
-  const copy = homeworkCopy[locale]
-  const [name, setName] = useState("")
-  const [pageIndex, setPageIndex] = useState(1)
-  const title = useDebouncedValue(name, 300)
-  useEffect(() => { setPageIndex(1) }, [title])
-  const sets = useQuery({
-    queryKey: ["question-sets", "homework-picker", title, pageIndex],
-    placeholderData: keepPreviousData,
-    queryFn: () => {
-      const token = getToken()
-      if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
-      return listQuestionSets({ page_index: pageIndex, page_size: 8, title, sort_by: "desc_created_at" }, token)
-    },
-  })
-  const result = sets.data
-  const errorCode = sets.error instanceof ApiRequestError ? sets.error.code : undefined
-  const page = result?.meta.page && result.meta.page > 0 ? result.meta.page : 1
-  const totalPages = result?.meta.total_pages && result.meta.total_pages > 0 ? result.meta.total_pages : 1
-  return (
-    <div className="mt-4">
-      <h2 className="text-lg font-extrabold text-[#1c1c1c]">{copy.setPicker}</h2>
-      <div className="relative mt-3">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#b0b7b0]" />
-        <input value={name} placeholder={copy.searchPlaceholder} aria-label={copy.search} onChange={(event) => setName(event.target.value)} className="h-12 w-full rounded-2xl bg-[#f5f6f7] pr-4 pl-11 text-[15px] font-medium outline-none" />
-      </div>
-      {sets.isError ? (
-        <p className="mt-4 text-sm font-bold text-destructive">{translateError(locale, errorCode)} {errorCode === "UNAUTHORIZED" ? <Link href="/login" className="text-[#3b82f6]">{t.login.title}</Link> : null}</p>
-      ) : sets.isPending ? (
-        <p className="mt-4 text-sm font-semibold text-[#8b938c]">{copy.setLoading}</p>
-      ) : (result?.question_sets.length ?? 0) === 0 ? (
-        <p className="mt-4 rounded-2xl bg-[#f7f8f7] px-4 py-8 text-center text-sm font-semibold text-[#8b938c]">{copy.setEmpty}</p>
-      ) : (
-        <ul className="mt-4 flex flex-col gap-3">
-          {result?.question_sets.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 rounded-2xl border border-[#eef3ee] px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold text-[#1c1c1c]">{item.title}</p>
-                <p className="mt-1 text-xs font-semibold text-[#8b938c]">{copy.questions.replace("{count}", String(item.questions.length))}</p>
-              </div>
-              <Button type="button" size="sm" disabled={pending} onClick={() => onAdd(item.id)}>{copy.addSet}</Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {result && result.meta.total_pages > 1 ? (
-        <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="outline" size="icon-sm" aria-label={copy.prev} disabled={page <= 1} onClick={() => setPageIndex(page - 1)}><ChevronLeft /></Button>
-          <Button type="button" variant="outline" size="icon-sm" aria-label={copy.nextPage} disabled={page >= totalPages} onClick={() => setPageIndex(page + 1)}><ChevronRight /></Button>
-        </div>
-      ) : null}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Check,
   ChevronDown,
@@ -24,7 +24,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { QuestionAi } from "@/components/dashboard/question-ai"
-import { QuestionFilterSearch, QuestionFilterSelect, QuestionFilterSummary } from "@/components/dashboard/question-filters"
+import { QuestionFilterSearch, QuestionFilterSelect, QuestionFilterSummary, useFilterPage } from "@/components/dashboard/question-filters"
 import { QuestionEditor } from "@/components/dashboard/question-editor"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -43,6 +43,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { canManageQuestion, canManageQuestionSet, type ScopeSelection } from "@/lib/api/question-scope"
+import { questionSetDetail, updateQuestionSet } from "@/lib/api/question-set"
+import { QuestionSetPicker } from "./question-set-picker"
+import { questionSetCopy } from "@/lib/i18n/question-set-copy"
+import { QuestionMetadata, ScopeBadge, ScopeFilter, VerificationBadge, scopeFilterSummary } from "./question-scope"
 import { getToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import {
@@ -102,32 +107,34 @@ export function QuestionBank() {
   const copy = questionBankCopy[locale]
   const queryClient = useQueryClient()
   const [name, setName] = useState("")
+  const [scope, setScope] = useState<ScopeSelection>("all")
   const [type, setType] = useState<QuestionType | "all">("all")
   const [subject, setSubject] = useState<SubjectCode | "all">("all")
   const [grade, setGrade] = useState<GradeCode | "all">("all")
   const [difficulty, setDifficulty] = useState<DifficultyCode | "all">("all")
   const [pageSize, setPageSize] = useState(20)
-  const [pageIndex, setPageIndex] = useState(1)
   const [sortBy, setSortBy] = useState<CreatedAtSort>("desc_created_at")
   const questionName = useDebouncedValue(name, 300)
   const [editor, setEditor] = useState<null | { mode: "create" } | { mode: "edit"; id: string }>(null)
   const [aiOpen, setAiOpen] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [pendingDelete, setPendingDelete] = useState<Question | null>(null)
+  const [selected, setSelected] = useState<Question[]>([])
+  const [attach, setAttach] = useState<string[]>([])
+  const selectedIds = selected.map((item) => item.id)
+  const deletable = selected.filter((item) => canManageQuestion(item, getToken()))
   const [pendingBatch, setPendingBatch] = useState(false)
   const [importJobId, setImportJobId] = useState<string | null>(null)
   const [importFileName, setImportFileName] = useState("")
   const fileInputRef = useRef<HTMLInputElement>(null)
   const settledImportId = useRef<string | null>(null)
 
-  useEffect(() => {
-    setPageIndex(1)
-  }, [questionName, type, subject, grade, difficulty, pageSize, sortBy])
+  const [pageIndex, setPageIndex] = useFilterPage([scope, questionName, type, subject, grade, difficulty, pageSize, sortBy])
 
   const query: QuestionQuery = {
     page_index: pageIndex,
     page_size: pageSize,
     question_name: questionName,
+    scope: scope === "all" ? undefined : scope,
     question_type: type === "all" ? undefined : type,
     subject: subject === "all" ? undefined : subject,
     grade: grade === "all" ? undefined : grade,
@@ -136,7 +143,6 @@ export function QuestionBank() {
   }
   const questions = useQuery({
     queryKey: ["questions", query],
-    placeholderData: keepPreviousData,
     queryFn: () => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
@@ -150,16 +156,18 @@ export function QuestionBank() {
     setEditor(null)
     void queryClient.invalidateQueries({ queryKey: ["questions"] })
     void queryClient.invalidateQueries({ queryKey: ["question"] })
+    void queryClient.invalidateQueries({ queryKey: ["question-summary"] })
   }
 
   const removeOne = useMutation({
-    mutationFn: (id: string) => {
+    mutationFn: (item: Question) => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
-      return deleteQuestion(id, token)
+      if (!canManageQuestion(item, token)) throw new ApiRequestError("Forbidden", "QUESTION_FORBIDDEN")
+      return deleteQuestion(item.id, token)
     },
-    onSuccess: (_data, id) => {
-      setSelectedIds((current) => current.filter((item) => item !== id))
+    onSuccess: (_data, deleted) => {
+      setSelected((current) => current.filter((item) => item.id !== deleted.id))
       toast.success(copy.deleted)
       refreshQuestions()
     },
@@ -249,14 +257,18 @@ export function QuestionBank() {
     importFile.mutate(file)
   }
   const removeMany = useMutation({
-    mutationFn: (ids: string[]) => {
+    mutationFn: (items: Question[]) => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
-      return deleteQuestions(ids, token)
+      if (items.length === 0 || items.some((item) => !canManageQuestion(item, token))) {
+        throw new ApiRequestError("Forbidden", "QUESTION_FORBIDDEN")
+      }
+      return deleteQuestions(items.map((item) => item.id), token)
     },
-    onSuccess: (_data, ids) => {
-      toast.success(copy.deletedMany.replace("{count}", String(ids.length)))
-      setSelectedIds([])
+    onSuccess: (_data, items) => {
+      const deleted = new Set(items.map((item) => item.id))
+      toast.success(copy.deletedMany.replace("{count}", String(deleted.size)))
+      setSelected((current) => current.filter((item) => !deleted.has(item.id)))
       setPendingBatch(false)
       refreshQuestions()
     },
@@ -265,9 +277,35 @@ export function QuestionBank() {
       toast.error(translateError(locale, code))
     },
   })
+  const attachToSet = useMutation({
+    mutationFn: async (id: string) => {
+      const token = getToken()
+      if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
+      const target = await questionSetDetail(id, token)
+      if (!canManageQuestionSet(target)) throw new ApiRequestError("Forbidden", "QUESTION_SET_FORBIDDEN")
+      const existing = (target.questions ?? []).map((item) => item.id)
+      const questions = [...new Set([...existing, ...attach])]
+      if (questions.length === existing.length) return false
+      await updateQuestionSet(id, { title: target.title, description: target.description ?? "", questions }, token)
+      return true
+    },
+    onSuccess: (added) => {
+      setAttach([])
+      if (added) {
+        toast.success(questionSetCopy[locale].saved)
+        void queryClient.invalidateQueries({ queryKey: ["question-set"] })
+        void queryClient.invalidateQueries({ queryKey: ["question-sets"] })
+        void queryClient.invalidateQueries({ queryKey: ["question-summary"] })
+      } else {
+        toast.message(locale === "vi" ? "Các câu đã có trong bộ." : "These questions are already in the set.")
+      }
+    },
+    onError: (error) => toast.error(translateError(locale, error instanceof ApiRequestError ? error.code : undefined)),
+  })
   const pageIds = result?.questions.map((item) => item.id) ?? []
   const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
   const activeFilters = [
+    scopeFilterSummary(locale, scope),
     name.trim() ? { key: "name", label: copy.search, value: name.trim() } : null,
     type !== "all" ? { key: "type", label: copy.type, value: questionTypeLabel(copy, type) } : null,
     subject !== "all" ? { key: "subject", label: copy.subject, value: copy.subjects[subject] } : null,
@@ -277,6 +315,7 @@ export function QuestionBank() {
 
   function clearFilters() {
     setName("")
+    setScope("all")
     setType("all")
     setSubject("all")
     setGrade("all")
@@ -307,14 +346,17 @@ export function QuestionBank() {
             <Plus />
             {copy.createQuestion}
           </Button>
+          {selectedIds.length > 0 && <Button type="button" variant="outline" onClick={() => setAttach(selectedIds)}>
+            <FolderPlus />{copy.attachSet} ({selectedIds.length})
+          </Button>}
           <Button
             type="button"
             variant="destructive"
-            disabled={selectedIds.length === 0}
+            disabled={deletable.length === 0}
             onClick={() => setPendingBatch(true)}
           >
             <Trash2 />
-            {copy.deleteSelected.replace("{count}", String(selectedIds.length))}
+            {copy.deleteSelected.replace("{count}", String(deletable.length))}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>
@@ -385,7 +427,8 @@ export function QuestionBank() {
             ]}
           />
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <ScopeFilter value={scope} onChange={setScope} />
           <QuestionFilterSelect
             label={copy.type}
             value={type}
@@ -436,9 +479,10 @@ export function QuestionBank() {
                 checked={allPageSelected}
                 aria-label={copy.selectAll}
                 onChange={() => {
-                  setSelectedIds((current) => {
-                    if (allPageSelected) return current.filter((id) => !pageIds.includes(id))
-                    return [...new Set([...current, ...pageIds])]
+                  setSelected((current) => {
+                    if (allPageSelected) return current.filter((item) => !pageIds.includes(item.id))
+                    const ids = new Set(current.map((item) => item.id))
+                    return [...current, ...(result?.questions ?? []).filter((item) => !ids.has(item.id))]
                   })
                 }}
               />
@@ -509,10 +553,11 @@ export function QuestionBank() {
               item={item}
               selected={selectedIds.includes(item.id)}
               onToggle={() => {
-                setSelectedIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])
+                setSelected((current) => current.some((row) => row.id === item.id) ? current.filter((row) => row.id !== item.id) : [...current, item])
               }}
               onEdit={() => setEditor({ mode: "edit", id: item.id })}
-              onDelete={() => setPendingDelete(item.id)}
+              onDelete={() => setPendingDelete(item)}
+              onAttach={() => setAttach([item.id])}
             />
           ))}
         </ul>
@@ -531,7 +576,7 @@ export function QuestionBank() {
       <Dialog open={pendingBatch} onOpenChange={(open) => { if (!open) setPendingBatch(false) }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{copy.confirmDeleteMany.replace("{count}", String(selectedIds.length))}</DialogTitle>
+            <DialogTitle>{copy.confirmDeleteMany.replace("{count}", String(deletable.length))}</DialogTitle>
             <DialogDescription>{copy.confirmDeleteManyBody}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -539,12 +584,21 @@ export function QuestionBank() {
             <Button
               type="button"
               variant="destructive"
-              disabled={removeMany.isPending || selectedIds.length === 0}
-              onClick={() => removeMany.mutate(selectedIds)}
+              disabled={removeMany.isPending || deletable.length === 0}
+              onClick={() => removeMany.mutate(deletable)}
             >
               {copy.delete}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={attach.length > 0} onOpenChange={(open) => { if (!open && !attachToSet.isPending) setAttach([]) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{copy.attachSet}</DialogTitle>
+            <DialogDescription>{locale === "vi" ? "Chọn bộ câu hỏi cá nhân." : "Choose a personal question set."}</DialogDescription>
+          </DialogHeader>
+          <QuestionSetPicker privateOnly pending={attachToSet.isPending} actionLabel={copy.attachSet} onAdd={(id) => attachToSet.mutate(id)} />
         </DialogContent>
       </Dialog>
       <QuestionEditor
@@ -701,16 +755,19 @@ function QuestionCard({
   onToggle,
   onEdit,
   onDelete,
+  onAttach,
 }: {
   item: Question
   selected: boolean
   onToggle: () => void
   onEdit: () => void
   onDelete: () => void
+  onAttach: () => void
 }) {
   const { locale } = useLanguage()
   const copy = questionBankCopy[locale]
   const badge = subjectBadge[item.subject]
+  const canManage = canManageQuestion(item, getToken())
   const options = item.content.options ?? []
   const correctLetter = optionLetters[item.answer.correct_index ?? 0] ?? "A"
   const correctText = item.type === "multiple_choice"
@@ -735,15 +792,19 @@ function QuestionCard({
         : "relative flex cursor-pointer flex-col gap-4 rounded-[24px] border border-[#eef3ee] bg-white p-4 shadow-[0_8px_24px_rgba(40,80,40,0.04)] lg:flex-row lg:items-center"}
       onClick={onToggle}
     >
-      <Image
-        src={`/question_image/${item.subject}.png`}
-        alt={copy.subjects[item.subject]}
-        width={64}
-        height={64}
-        className="size-16 shrink-0 lg:self-center rounded-2xl object-contain"
-      />
+      <div className="flex shrink-0 items-center gap-3">
+        <Image
+          src={`/question_image/${item.subject}.png`}
+          alt={copy.subjects[item.subject]}
+          width={64}
+          height={64}
+          className="size-16 shrink-0 rounded-2xl object-contain"
+        />
+      </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
+          <ScopeBadge scope={item.scope} />
+          <VerificationBadge status={item.review_status} />
           <span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-bold ${badge}`}>
             {copy.subjects[item.subject]}
           </span>
@@ -757,6 +818,7 @@ function QuestionCard({
             {questionTypeLabel(copy, item.type)}
           </span>
         </div>
+        <QuestionMetadata item={item} curriculumOnly />
         <p className="mt-3 text-base font-extrabold text-[#1c1c1c]">{item.content.question}</p>
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[#6b7280]">
           <span className="grid size-4 place-items-center rounded-full bg-[#22c55e] text-white">
@@ -777,12 +839,12 @@ function QuestionCard({
         <div className="flex items-center gap-3 rounded-[20px] bg-[#e9f8e8] px-4 py-3">
           <BarChart3 className="size-5 text-[#2f9d32]" />
           <div>
-            <div className="text-[28px] leading-none font-extrabold text-[#22a34a]">{percentOf(item.correct_rate)}%</div>
+            <div className="text-[28px] leading-none font-extrabold text-[#22a34a]">{percentOf(item.correct_rate ?? 0)}%</div>
             <div className="mt-1 text-xs font-semibold text-[#7d8a78]">{copy.correctShort}</div>
           </div>
           <span className="mx-1 h-9 w-px bg-[#d5e8d2]" />
           <div>
-            <div className="text-[28px] leading-none font-extrabold text-[#1c1c1c]">{item.total_answer}</div>
+            <div className="text-[28px] leading-none font-extrabold text-[#1c1c1c]">{item.total_answer ?? 0}</div>
             <div className="mt-1 text-xs font-semibold text-[#7d8a78]">{copy.answersShort}</div>
           </div>
         </div>
@@ -793,22 +855,22 @@ function QuestionCard({
               {formatDay(item.created_at, locale)}
             </span>
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={copy.edit} />}>
+              <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={locale === "vi" ? "Thao tác câu hỏi" : "Question actions"} />}>
                 <MoreVertical />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" style={{ minWidth: "13.5rem" }}>
-                <DropdownMenuItem onClick={onEdit} style={{ paddingBlock: 8, paddingInline: 10 }}>
+                {canManage && <DropdownMenuItem onClick={onEdit} style={{ paddingBlock: 8, paddingInline: 10 }}>
                   <Pencil />
                   {copy.edit}
-                </DropdownMenuItem>
-                <DropdownMenuItem style={{ paddingBlock: 8, paddingInline: 10 }}>
+                </DropdownMenuItem>}
+                <DropdownMenuItem onClick={onAttach} style={{ paddingBlock: 8, paddingInline: 10 }}>
                   <FolderPlus />
                   {copy.attachSet}
                 </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onClick={onDelete} style={{ paddingBlock: 8, paddingInline: 10 }}>
+                {canManage && <DropdownMenuItem variant="destructive" onClick={onDelete} style={{ paddingBlock: 8, paddingInline: 10 }}>
                   <Trash2 />
                   {copy.delete}
-                </DropdownMenuItem>
+                </DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

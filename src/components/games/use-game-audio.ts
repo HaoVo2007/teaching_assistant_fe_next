@@ -9,6 +9,23 @@ const cast: Sample = ["cloth1.ogg", .55, 1.2]
 const finish = (name:string):Sample => ["jingles_"+name+"00.ogg", .44]
 
 const banks = {
+  territory: {
+    territoryCorrect: go, territorySkill: ["forceField_000.ogg", .24], territoryImpact: thump,
+    territoryMove: ["footstep_grass_000.ogg", .34], territoryWin: ["tug-crowd.wav", .45, 1, 2],
+  },
+  headMotion: { headAim: ["pluck_001.ogg", .27, 1.15], headSuccess: ["tug-crowd.wav", .45, 1, 1.2] },
+  tug: {
+    countdown: tick, whistle: ["ranch-whistle.wav", .42, 1.15],
+    tugEntry: ["ranch-hooves.wav", .20, 1.33, 1.2], tugCorrect: go, tugWrong: ["drop_002.ogg", .24, .88],
+    tugTension: ["dice-shake-1.ogg", .28, .71, .68], tugPull: ["cloth1.ogg", .67, 1.16],
+    tugSkid: ["cloth1.ogg", .51, .63], tugLand: thump, tugWin: finish("HIT"),
+    tugCrowd: ["tug-crowd.wav", .58], tugCombo: finish("PIZZI"),
+  },
+  journey: {
+    walk: ["footstep_grass_000.ogg", .28], arrival: ["forceField_000.ogg", .32], attack: ["cloth1.ogg", .48],
+    hurt: ["drop_002.ogg", .29, .82], reward: go, evolve: finish("PIZZI"), ascend: finish("STEEL"),
+    ultimate: ["forceField_000.ogg", .60, .9], win: finish("HIT"), catch: finish("SAX"),
+  },
   fishing: { cast, lake: splash, approach: ["bubble2.wav", .38], bite: go, splash, reel: ["dice-shake-1.ogg", .48, 1.35], catch: finish("STEEL") },
   marble: { countdown: tick, go, roll: ["die-throw-1.ogg", .42], click: ["impactGlass_light_000.ogg", .33], rush: tick, catch: finish("HIT") },
   duck: { countdown: tick, go: splash, splash, lake: ["splash.mp3", .32, .84], quack: ["duck.mp3", .50], rush: thump, catch: finish("SAX") },

@@ -21,6 +21,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import { canManageQuestion } from "@/lib/api/question-scope"
 import { getToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import {
@@ -197,6 +198,7 @@ export function QuestionEditor({
   })
   const errorCode = detail.error instanceof ApiRequestError ? detail.error.code : undefined
   const waiting = mode === "edit" && detail.isPending
+  const editable = !detail.isError && detail.data && canManageQuestion(detail.data, getToken())
 
   return (
     <Sheet open={mode !== null} onOpenChange={(open) => { if (!open) onClose() }}>
@@ -224,7 +226,12 @@ export function QuestionEditor({
             <Skeleton className="h-28 rounded-xl" />
             <Skeleton className="h-28 rounded-xl" />
           </div>
-        ) : mode === "create" || detail.data ? (
+        ) : mode === "edit" && detail.data && !editable ? (
+          <div className="p-5">
+            <SheetTitle>{copy.editTitle}</SheetTitle>
+            <p role="alert" className="mt-3 text-destructive">{translateError(locale, "QUESTION_FORBIDDEN")}</p>
+          </div>
+        ) : mode === "create" || editable ? (
           <QuestionEditorForm
             key={detail.data ? `${detail.data.id}-${locale}` : `create-${locale}`}
             question={detail.data ?? null}
@@ -256,6 +263,7 @@ function QuestionEditorForm({
     mutationFn: (body: QuestionInput) => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
+      if (question && !canManageQuestion(question, token)) throw new ApiRequestError("Forbidden", "QUESTION_FORBIDDEN")
       return question ? updateQuestion(question.id, body, token) : createQuestion(body, token)
     },
     onSuccess: () => {

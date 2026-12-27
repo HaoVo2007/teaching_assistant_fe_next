@@ -9,7 +9,7 @@ export function getToken() {
     return localStorage.getItem(TOKEN_KEY)
 }
 
-type TokenClaims = { exp?: number; username?: string; email?: string }
+type TokenClaims = { user_id?: string; exp?: number; username?: string; email?: string }
 
 function readClaims(token: string): TokenClaims | undefined {
     const payload = token.split(".")[1]
@@ -26,6 +26,11 @@ function readClaims(token: string): TokenClaims | undefined {
 function isTokenExpired(token: string) {
     const expiresAt = readClaims(token)?.exp
     return typeof expiresAt !== "number" || expiresAt * 1000 <= Date.now()
+}
+
+export function getAccountId(token: string | null) {
+    const id = token ? readClaims(token)?.user_id : undefined
+    return typeof id === "string" ? id : undefined
 }
 
 export function getAccountName(token: string | null) {

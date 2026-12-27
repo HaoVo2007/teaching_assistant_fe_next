@@ -74,7 +74,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               : item.href === "/dashboard/homeworks"
                 ? pathname.startsWith("/dashboard/homeworks")
                 : item.key === "games"
-                  ? pathname.startsWith("/dashboard/games") || pathname.startsWith("/dashboard/rooms")
+                  ? pathname.startsWith("/dashboard/games")
                   : item.key === "home" && pathname === "/dashboard"
         const Icon = item.icon
         const className = cn(
@@ -151,7 +151,7 @@ function Crumb() {
         ? t.nav.questionSets
         : pathname.startsWith("/dashboard/homeworks")
           ? t.nav.homework
-          : pathname.startsWith("/dashboard/games") || pathname.startsWith("/dashboard/rooms")
+          : pathname.startsWith("/dashboard/games")
             ? t.nav.games
             : t.nav.home
 
@@ -242,6 +242,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const name = getAccountName(token)
 
   if ([
+    "/dashboard/games/knowledge-journey",
+    "/dashboard/games/tug-of-war",
+    "/dashboard/games/territory-war",
+    "/dashboard/games/head-motion-quiz",
     "/dashboard/games/lucky-fishing",
     "/dashboard/games/lucky-marble-race",
     "/dashboard/games/lucky-duck-race",

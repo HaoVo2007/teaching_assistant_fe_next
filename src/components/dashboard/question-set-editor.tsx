@@ -1,18 +1,20 @@
 "use client"
 
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query"
-import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
-import { QuestionFilterSelect, QuestionFilterSummary } from "@/components/dashboard/question-filters"
+import { QuestionFilterSelect, QuestionFilterSummary, useFilterPage } from "@/components/dashboard/question-filters"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { canManageQuestionSet, type ScopeSelection } from "@/lib/api/question-scope"
+import { QuestionMetadata, QuestionSetMetadata, ScopeBadge, ScopeFilter, SharedSetNotice, VerificationBadge, scopeFilterSummary } from "./question-scope"
 import { getToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import {
@@ -38,18 +40,20 @@ import { orderAnswerText } from "@/lib/ordering"
 import { questionSetCopy } from "@/lib/i18n/question-set-copy"
 
 const pageSizes = [10, 20, 50]
+const panelClass = "@container/selection flex min-w-0 flex-col gap-4 rounded-[28px] border border-[#eef3ee] bg-white p-4 shadow-[0_10px_30px_rgba(40,80,40,0.04)] sm:p-5"
 
 export function QuestionSetEditor({ setId }: { setId: string | null }) {
   const { locale, t } = useLanguage()
   const copy = questionSetCopy[locale]
   const bank = questionBankCopy[locale]
   const router = useRouter()
+  const queryClient = useQueryClient()
   const editing = setId !== null
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [selected, setSelected] = useState<Question[]>([])
   const [openIds, setOpenIds] = useState<string[]>([])
-  const [ready, setReady] = useState(!editing)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
 
   const detail = useQuery({
     queryKey: ["question-set", setId],
@@ -61,18 +65,21 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
     },
   })
 
-  useEffect(() => {
-    if (!detail.data) return
+  const readOnly = Boolean(detail.data && !canManageQuestionSet(detail.data))
+  if (detail.data && loadedId !== detail.data.id) {
+    setLoadedId(detail.data.id)
     setTitle(detail.data.title)
     setDescription(detail.data.description ?? "")
     setSelected(detail.data.questions ?? [])
-    setReady(true)
-  }, [detail.data])
+  }
 
   const save = useMutation({
     mutationFn: () => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
+      if (editing && (!detail.data || !canManageQuestionSet(detail.data))) {
+        throw new ApiRequestError("Forbidden", "QUESTION_SET_FORBIDDEN")
+      }
       const input = {
         title: title.trim(),
         description,
@@ -82,6 +89,9 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
     },
     onSuccess: () => {
       toast.success(editing ? copy.saved : copy.created)
+      void queryClient.invalidateQueries({ queryKey: ["question-sets"] })
+      void queryClient.invalidateQueries({ queryKey: ["question-set", setId] })
+      void queryClient.invalidateQueries({ queryKey: ["question-summary"] })
       router.push("/dashboard/question-sets")
     },
     onError: (error) => {
@@ -91,6 +101,7 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
   })
 
   function submit() {
+    if (readOnly) return
     if (!title.trim()) {
       toast.error(translateError(locale, "REQUIRED_TITLE"))
       return
@@ -102,8 +113,12 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
     save.mutate()
   }
 
-  function addQuestion(question: Question) {
-    setSelected((current) => current.some((item) => item.id === question.id) ? current : [...current, question])
+  function addQuestions(questions: Question[]) {
+    setSelected((current) => {
+      const byId = new Map(current.map((item) => [item.id, item]))
+      for (const item of questions) if (!byId.has(item.id)) byId.set(item.id, item)
+      return [...byId.values()]
+    })
   }
 
   function removeQuestion(id: string) {
@@ -132,10 +147,10 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
 
   if (editing && detail.isPending) {
     return (
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
+      <div className="@container"><div className="grid gap-5 @min-[49rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <Skeleton className="h-96 rounded-[28px] bg-white" />
         <Skeleton className="h-96 rounded-[28px] bg-white" />
-      </div>
+      </div></div>
     )
   }
 
@@ -157,26 +172,27 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="@container flex min-w-0 flex-col gap-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <Link href="/dashboard/question-sets" className="inline-flex items-center gap-1 text-sm font-bold text-[#2f9d32]">
             <ChevronLeft className="size-4" />
             {copy.back}
           </Link>
-          <h1 className="mt-2 text-[32px] leading-none font-extrabold text-[#1c1c1c]">{editing ? copy.editTitle : copy.createTitle}</h1>
-          <p className="mt-2 text-sm font-medium text-[#8b938c]">{editing ? copy.editLead : copy.createLead}</p>
+          <h1 className="mt-2 wrap-break-word text-[32px] leading-tight font-extrabold text-[#1c1c1c]">{readOnly ? title : editing ? copy.editTitle : copy.createTitle}</h1>
+          <div className="mt-2">{readOnly ? <SharedSetNotice /> : <p className="text-sm font-medium text-[#8b938c]">{editing ? copy.editLead : copy.createLead}</p>}</div>
         </div>
-        <div className="flex gap-3">
+        {!readOnly && <div className="flex shrink-0 flex-wrap gap-3">
           <Link href="/dashboard/question-sets" className={buttonVariants({ variant: "outline" })}>{copy.cancel}</Link>
-          <Button type="button" disabled={!ready || save.isPending} onClick={submit}>{copy.save}</Button>
-        </div>
+          <Button type="button" disabled={(editing && !detail.data) || save.isPending} onClick={submit}>{copy.save}</Button>
+        </div>}
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
-        <QuestionPicker locale={locale} selectedIds={selected.map((item) => item.id)} onAdd={addQuestion} />
+      <div className={readOnly ? "grid gap-5" : "grid items-start gap-5 @min-[49rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"}>
+        {!readOnly && <QuestionPicker locale={locale} selectedIds={selected.map((item) => item.id)} onAdd={addQuestions} />}
 
-        <section className="flex flex-col gap-4 rounded-[28px] border border-[#eef3ee] bg-white p-5 shadow-[0_10px_30px_rgba(40,80,40,0.04)] xl:sticky xl:top-4">
+        <section className={readOnly ? panelClass : `${panelClass} @min-[49rem]:sticky @min-[49rem]:top-4`}>
+          {readOnly ? (description ? <p className="wrap-break-word text-sm text-muted-foreground">{description}</p> : null) : <>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="set-title">{copy.name}</Label>
             <Input id="set-title" value={title} placeholder={copy.namePlaceholder} onChange={(event) => setTitle(event.target.value)} />
@@ -185,24 +201,27 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
             <Label htmlFor="set-description">{copy.description}</Label>
             <Textarea id="set-description" value={description} rows={3} placeholder={copy.descriptionPlaceholder} onChange={(event) => setDescription(event.target.value)} />
           </div>
+          </>}
           <div className="flex flex-wrap gap-2">
-            {subject ? <span className="inline-flex h-7 items-center rounded-full bg-[#e7f6e4] px-3 text-xs font-bold text-[#3d8f2e]">{bank.subjects[subject]}</span> : null}
-            {grade ? <span className="inline-flex h-7 items-center rounded-full bg-[#e7f6ff] px-3 text-xs font-bold text-[#1d7ab5]">{gradeLabel(bank, grade)}</span> : null}
+            <ScopeBadge scope={detail.data?.scope} />
+            {!readOnly && subject ? <span className="inline-flex h-7 items-center rounded-full bg-[#e7f6e4] px-3 text-xs font-bold text-[#3d8f2e]">{bank.subjects[subject]}</span> : null}
+            {!readOnly && grade ? <span className="inline-flex h-7 items-center rounded-full bg-[#e7f6ff] px-3 text-xs font-bold text-[#1d7ab5]">{gradeLabel(bank, grade)}</span> : null}
             <span className="inline-flex h-7 items-center rounded-full bg-[#f3e8ff] px-3 text-xs font-bold text-[#7c4dbe]">{copy.questions.replace("{count}", String(selected.length))}</span>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-extrabold text-[#1c1c1c]">{copy.addedTitle}</h2>
-            <Button type="button" variant="outline" size="xs" disabled={selected.length === 0} onClick={clearSelected}>{copy.clearSelected}</Button>
+          {readOnly && detail.data && <QuestionSetMetadata item={detail.data} detail />}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-extrabold text-[#1c1c1c]">{readOnly ? (locale === "vi" ? "Danh sách câu hỏi" : "Questions") : copy.addedTitle}</h2>
+            {!readOnly && <Button type="button" variant="outline" size="xs" disabled={selected.length === 0} onClick={clearSelected}>{copy.clearSelected}</Button>}
           </div>
           {selected.length === 0 ? (
             <p className="rounded-2xl bg-[#f7f8f7] px-4 py-8 text-center text-sm font-semibold text-[#8b938c]">{copy.addedEmpty}</p>
           ) : (
-            <ol className="flex max-h-[32rem] flex-col gap-2 overflow-y-auto">
+            <ol className={readOnly ? "flex flex-col gap-2" : "flex flex-col gap-2 @min-[49rem]:max-h-[32rem] @min-[49rem]:overflow-y-auto"}>
               {selected.map((item, index) => {
                 const open = openIds.includes(item.id)
                 return (
                   <li key={item.id} className="rounded-2xl border border-[#eef3ee] px-3 py-3">
-                    <div className="flex items-start gap-2">
+                    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 @min-[19rem]/selection:grid-cols-[auto_minmax(0,1fr)_auto]">
                       <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#e9f8e4] text-xs font-extrabold text-[#2f9d32]">{index + 1}</span>
                       <button
                         type="button"
@@ -212,14 +231,16 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
                           setOpenIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])
                         }}
                       >
-                        <span className="flex items-start gap-2">
-                          <span className={open ? "min-w-0 flex-1 text-sm font-bold text-[#1c1c1c]" : "line-clamp-2 min-w-0 flex-1 text-sm font-bold text-[#1c1c1c]"}>{item.content.question}</span>
-                        </span>
-                        <span className="mt-1 block text-xs font-semibold text-[#8b938c]">
+                        <span className={open ? "block wrap-break-word text-sm font-bold text-[#1c1c1c]" : "line-clamp-2 wrap-break-word text-sm font-bold text-[#1c1c1c]"}>{item.content.question}</span>
+                      </button>
+                      <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-xs font-semibold text-[#6b7280]">
                           {questionTypeLabel(bank, item.type)} · {difficultyLabel(bank, item.difficulty)}
                         </span>
-                      </button>
-                      <div className="flex shrink-0 gap-1">
+                        <ScopeBadge scope={item.scope} />
+                        <VerificationBadge status={item.review_status} />
+                      </div>
+                      {!readOnly && <div className="col-start-2 flex flex-wrap gap-1 @min-[19rem]/selection:col-start-3 @min-[19rem]/selection:row-start-1">
                         <Button type="button" variant="ghost" size="icon-xs" aria-label={copy.moveUp} disabled={index === 0} onClick={() => moveQuestion(index, -1)}>
                           <ArrowUp />
                         </Button>
@@ -229,8 +250,9 @@ export function QuestionSetEditor({ setId }: { setId: string | null }) {
                         <Button type="button" variant="ghost" size="icon-xs" aria-label={copy.remove} onClick={() => removeQuestion(item.id)}>
                           <X />
                         </Button>
-                      </div>
+                      </div>}
                     </div>
+                    <QuestionMetadata item={item} curriculumOnly detail={open} />
                     {open ? <SelectedQuestionDetail item={item} bank={bank} /> : null}
                   </li>
                 )
@@ -310,30 +332,29 @@ function QuestionPicker({
 }: {
   locale: "vi" | "en"
   selectedIds: string[]
-  onAdd: (question: Question) => void
+  onAdd: (questions: Question[]) => void
 }) {
   const { t } = useLanguage()
   const copy = questionSetCopy[locale]
   const bank = questionBankCopy[locale]
   const [name, setName] = useState("")
+  const [scope, setScope] = useState<ScopeSelection>("all")
   const [type, setType] = useState<QuestionType | "all">("all")
   const [subject, setSubject] = useState<SubjectCode | "all">("all")
   const [grade, setGrade] = useState<GradeCode | "all">("all")
   const [difficulty, setDifficulty] = useState<DifficultyCode | "all">("all")
   const [onlyNew, setOnlyNew] = useState(false)
   const [pageSize, setPageSize] = useState(10)
-  const [pageIndex, setPageIndex] = useState(1)
   const questionName = useDebouncedValue(name, 300)
   const selected = new Set(selectedIds)
 
-  useEffect(() => {
-    setPageIndex(1)
-  }, [questionName, type, subject, grade, difficulty, pageSize])
+  const [pageIndex, setPageIndex] = useFilterPage([scope, questionName, type, subject, grade, difficulty, pageSize, onlyNew])
 
   const query: QuestionQuery = {
     page_index: pageIndex,
     page_size: pageSize,
     question_name: questionName,
+    scope: scope === "all" ? undefined : scope,
     question_type: type === "all" ? undefined : type,
     subject: subject === "all" ? undefined : subject,
     grade: grade === "all" ? undefined : grade,
@@ -342,7 +363,6 @@ function QuestionPicker({
   }
   const questions = useQuery({
     queryKey: ["questions", query],
-    placeholderData: keepPreviousData,
     queryFn: () => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
@@ -352,9 +372,11 @@ function QuestionPicker({
   const result = questions.data
   const errorCode = questions.error instanceof ApiRequestError ? questions.error.code : undefined
   const visible = (result?.questions ?? []).filter((item) => !onlyNew || !selected.has(item.id))
+  const availableOnPage = visible.filter((item) => !selected.has(item.id))
   const page = result?.meta.page && result.meta.page > 0 ? result.meta.page : 1
   const totalPages = result?.meta.total_pages && result.meta.total_pages > 0 ? result.meta.total_pages : 1
   const activeFilters = [
+    scopeFilterSummary(locale, scope),
     name.trim() ? { key: "name", label: bank.search, value: name.trim() } : null,
     type !== "all" ? { key: "type", label: bank.type, value: questionTypeLabel(bank, type) } : null,
     subject !== "all" ? { key: "subject", label: bank.subject, value: bank.subjects[subject] } : null,
@@ -365,6 +387,7 @@ function QuestionPicker({
 
   function clearFilters() {
     setName("")
+    setScope("all")
     setType("all")
     setSubject("all")
     setGrade("all")
@@ -373,10 +396,15 @@ function QuestionPicker({
   }
 
   return (
-    <section className="rounded-[28px] border border-[#eef3ee] bg-white p-5 shadow-[0_10px_30px_rgba(40,80,40,0.04)]">
-      <h2 className="text-lg font-extrabold text-[#1c1c1c]">{copy.picker}</h2>
-      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
+    <section className="@container min-w-0 rounded-[28px] border border-[#eef3ee] bg-white p-4 shadow-[0_10px_30px_rgba(40,80,40,0.04)] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold text-[#1c1c1c]">{copy.picker}</h2>
+        <Button variant="outline" size="sm" disabled={questions.isError || availableOnPage.length === 0} onClick={() => onAdd(availableOnPage)}>
+          <Plus />{locale === "vi" ? "Thêm câu ở trang này" : "Add questions on this page"}
+        </Button>
+      </div>
+      <div className="mt-4 grid gap-3 @min-[22rem]:grid-cols-2 @min-[33rem]:grid-cols-[minmax(0,1fr)_minmax(8rem,auto)_auto] @min-[33rem]:items-end">
+        <div className="relative min-w-0 @min-[22rem]:col-span-2 @min-[33rem]:col-span-1">
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#b0b7b0]" />
           <input
             value={name}
@@ -386,11 +414,12 @@ function QuestionPicker({
             className="h-12 w-full rounded-2xl bg-[#f5f6f7] pr-4 pl-11 text-[15px] font-medium text-[#2c2c2c] outline-none placeholder:font-medium placeholder:text-[#b0b7b0]"
           />
         </div>
-        <button type="button" onClick={() => setOnlyNew((value) => !value)} className={onlyNew ? "h-12 shrink-0 rounded-2xl bg-[#e9f8e4] px-4 text-sm font-bold text-[#2f9d32]" : "h-12 shrink-0 rounded-2xl bg-[#f5f6f7] px-4 text-sm font-bold text-[#4b5563]"}>
+        <ScopeFilter value={scope} onChange={setScope} />
+        <button type="button" aria-pressed={onlyNew} onClick={() => setOnlyNew((value) => !value)} className={onlyNew ? "h-12 shrink-0 rounded-2xl bg-[#e9f8e4] px-4 text-sm font-bold text-[#2f9d32]" : "h-12 shrink-0 rounded-2xl bg-[#f5f6f7] px-4 text-sm font-bold text-[#4b5563]"}>
           {copy.onlyNew}
         </button>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid gap-3 @min-[15rem]:grid-cols-2 @min-[36rem]:grid-cols-4">
         <QuestionFilterSelect label={bank.type} value={type} onChange={(value) => setType(value)} options={[{ value: "all", label: bank.allTypes }, ...questionTypes.map((item) => ({ value: item, label: questionTypeLabel(bank, item) }))]} />
         <QuestionFilterSelect label={bank.subject} value={subject} onChange={(value) => setSubject(value)} options={[{ value: "all", label: bank.allSubjects }, ...subjectCodes.map((item) => ({ value: item, label: bank.subjects[item] }))]} />
         <QuestionFilterSelect label={bank.grade} value={grade} onChange={(value) => setGrade(value)} options={[{ value: "all", label: bank.allGrades }, ...gradeCodes.map((item) => ({ value: item, label: gradeLabel(bank, item) }))]} />
@@ -416,10 +445,9 @@ function QuestionPicker({
             return (
               <li key={item.id} className="flex items-start gap-3 rounded-2xl border border-[#eef3ee] px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#8b938c]">
-                    {bank.subjects[item.subject]} · {gradeLabel(bank, item.grade)} · {difficultyLabel(bank, item.difficulty)} · {questionTypeLabel(bank, item.type)}
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-[#1c1c1c]">{item.content.question}</p>
+                  <div className="flex flex-wrap gap-1.5"><ScopeBadge scope={item.scope} /><VerificationBadge status={item.review_status} /></div>
+                  <p className="mt-1 wrap-break-word text-sm font-bold text-[#1c1c1c]">{item.content.question}</p>
+                  <QuestionMetadata item={item} />
                   {item.type === "matching" ? (
                     <p className="mt-1 line-clamp-2 text-xs font-medium text-[#6b7280]">
                       {matchAnswerText(item.content.left_items, item.content.right_items, item.answer.pairs)}
@@ -432,7 +460,7 @@ function QuestionPicker({
                     <p className="mt-1 line-clamp-1 text-xs font-medium text-[#6b7280]">{item.content.options.join(" · ")}</p>
                   ) : null}
                 </div>
-                <Button type="button" size="icon-sm" variant={added ? "outline" : "default"} aria-label={added ? copy.remove : copy.add} disabled={added} onClick={() => onAdd(item)}>
+                <Button type="button" size="icon-sm" variant={added ? "outline" : "default"} aria-label={added ? copy.remove : copy.add} disabled={added} onClick={() => onAdd([item])}>
                   <Plus />
                 </Button>
               </li>

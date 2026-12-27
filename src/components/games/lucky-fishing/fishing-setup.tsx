@@ -2,36 +2,16 @@ import Image from "next/image"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowRight, School, Users } from "lucide-react"
 import { useState } from "react"
-import { getToken } from "@/lib/api/auth"
-import { classDetail, listClasses, type ClassItem } from "@/lib/api/class"
+import { classDetail } from "@/lib/api/class"
 import { ApiRequestError } from "@/lib/api/errors"
 import { translateError } from "@/lib/i18n/dictionaries"
 import { useLanguage } from "@/lib/i18n/language"
+import { getGameClasses, getTeacherToken } from "../teacher-data"
 import { gamesCopy } from "../copy"
 import { eligibleStudents, type FishingStudent } from "./use-fishing-round"
 import styles from "./fishing.module.css"
 
 export type FishingSetupValues = { classId: string; className: string; students: FishingStudent[]; target: number; requestedTarget: number | "all" }
-
-function getTeacherToken() {
-  const token = getToken()
-  if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
-  return token
-}
-
-async function getFishingClasses(signal: AbortSignal) {
-  const token = getTeacherToken()
-  const query = { page_index: 1, page_size: 50 }
-  const { classes, meta } = await listClasses(query, token)
-  const options = new Map<string, Pick<ClassItem, "id" | "name">>()
-  for (const { id, name } of classes) options.set(id, { id, name })
-  for (let page = 2; page <= meta.total_pages; page++) {
-    signal.throwIfAborted()
-    const next = await listClasses({ ...query, page_index: page }, token)
-    for (const { id, name } of next.classes) options.set(id, { id, name })
-  }
-  return [...options.values()]
-}
 
 export function FishingSetup({ initial, onStart, game = "fishing" }: { game?: "fishing" | "race" | "duck" | "ufo" | "dino" | "potato" | "claw" | "octopus" | "catMouse" | "cowboy"; initial?: FishingSetupValues; onStart: (config: FishingSetupValues) => void }) {
   const { locale } = useLanguage()
@@ -52,7 +32,7 @@ export function FishingSetup({ initial, onStart, game = "fishing" }: { game?: "f
   const [quantity, setQuantity] = useState<number | "all">(initial?.requestedTarget ?? (game === "fishing" ? "all" : 1))
   const classes = useQuery({
     queryKey: ["classes", "lucky-fishing"],
-    queryFn: ({ signal }) => getFishingClasses(signal),
+    queryFn: ({ signal }) => getGameClasses(signal),
   })
   const roster = useQuery({
     queryKey: ["class", classId],

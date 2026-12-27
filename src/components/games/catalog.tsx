@@ -5,7 +5,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { openRoom } from "@/lib/dashboard/mock"
 import { useLanguage } from "@/lib/i18n/language"
 import { gamesCopy } from "./copy"
 
@@ -25,16 +24,15 @@ const randomGames = [
 type FeaturedGame = (typeof randomGames)[number]
 
 type GameCardProps = {
-  cover: FeaturedGame["slug"] | Extract<FeaturedGame, { cover: string }>["cover"] | "quiz-room"
+  cover: FeaturedGame["slug"] | Extract<FeaturedGame, { cover: string }>["cover"] | "knowledge-journey-illustrated" | "tug-of-war-cartoon" | "head-motion-quiz" | "territory-war"
   title: string
   description: string
   href: string
   action: string
-  outline?: boolean
   eager?: boolean
 }
 
-function GameCard({ cover, title, description, href, action, outline, eager }: GameCardProps) {
+function GameCard({ cover, title, description, href, action, eager }: GameCardProps) {
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
       <div className="relative aspect-video overflow-hidden bg-[#dceff5]">
@@ -52,7 +50,7 @@ function GameCard({ cover, title, description, href, action, outline, eager }: G
           <h2 className="text-xl font-extrabold text-foreground">{title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
-        <Link href={href} className={buttonVariants({ variant: outline ? "outline" : "default" })}>
+        <Link href={href} className={buttonVariants()}>
           {action}<ArrowRight aria-hidden="true"/>
         </Link>
       </div>
@@ -60,7 +58,7 @@ function GameCard({ cover, title, description, href, action, outline, eager }: G
   )
 }
 
-export function GamesCatalog() {
+export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" | "knowledge" }) {
   const { locale } = useLanguage()
   const copy = gamesCopy[locale]
 
@@ -75,7 +73,7 @@ export function GamesCatalog() {
           </div>
         </div>
       </header>
-      <Tabs defaultValue="random" className="gap-4">
+      <Tabs defaultValue={initialTab} className="gap-4">
         <TabsList aria-label={copy.title} className="h-auto max-w-full flex-wrap gap-1 bg-white">
           <TabsTrigger value="random" className="py-2"><Dices aria-hidden="true"/>{copy.random}</TabsTrigger>
           <TabsTrigger value="knowledge" className="py-2"><GraduationCap aria-hidden="true"/>{copy.knowledge}</TabsTrigger>
@@ -93,15 +91,36 @@ export function GamesCatalog() {
             />
           ))}
         </TabsContent>
-        <TabsContent value="knowledge" className="max-w-2xl">
+        <TabsContent value="knowledge" className="grid max-w-[85rem] gap-5 lg:grid-cols-2">
           <GameCard
-            cover="quiz-room"
-            title={copy.quizRoom}
-            description={copy.quizLead}
-            href={`/dashboard/rooms/${openRoom.code}`}
-            action={copy.openRoom}
-            outline
+            cover="knowledge-journey-illustrated"
+            title={copy.journey}
+            description={copy.journeyLead}
+            href="/dashboard/games/knowledge-journey"
+            action={copy.openGame}
             eager
+          />
+          <GameCard
+            cover="tug-of-war-cartoon"
+            title={copy.tug}
+            description={copy.tugLead}
+            href="/dashboard/games/tug-of-war"
+            action={copy.openGame}
+            eager
+          />
+          <GameCard
+            cover="territory-war"
+            title={copy.territory}
+            description={copy.territoryLead}
+            href="/dashboard/games/territory-war"
+            action={copy.openGame}
+          />
+          <GameCard
+            cover="head-motion-quiz"
+            title={copy.headMotion}
+            description={copy.headMotionLead}
+            href="/dashboard/games/head-motion-quiz"
+            action={copy.openGame}
           />
         </TabsContent>
       </Tabs>

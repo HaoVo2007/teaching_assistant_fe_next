@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { QuestionSetEditor } from "@/components/dashboard/question-set-editor"
 
 export const metadata: Metadata = {
-  title: "Sửa bộ câu hỏi · Teaching Assistant",
+  title: "Chi tiết bộ câu hỏi · Teaching Assistant",
 }
 
 export default async function QuestionSetPage({

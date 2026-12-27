@@ -1,17 +1,20 @@
 "use client"
 
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Pencil, Plus, Search, X } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { QuestionAnswer } from "@/components/dashboard/homework-questions"
 import { OrderingFields } from "@/components/dashboard/ordering-fields"
+import { useFilterPage } from "./question-filters"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { type ScopeSelection } from "@/lib/api/question-scope"
+import { QuestionMetadata, ScopeBadge, ScopeFilter, VerificationBadge } from "./question-scope"
 import { getToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import { downloadHomework, homeworkDetail, type Homework } from "@/lib/api/homework"
@@ -19,7 +22,7 @@ import { listQuestions, type Question } from "@/lib/api/question"
 import { translateError } from "@/lib/i18n/dictionaries"
 import { homeworkCopy } from "@/lib/i18n/homework-copy"
 import { useLanguage } from "@/lib/i18n/language"
-import { questionBankCopy, questionTypeLabel, type QuestionBankCopy } from "@/lib/i18n/question-bank-copy"
+import { questionBankCopy, type QuestionBankCopy } from "@/lib/i18n/question-bank-copy"
 import { orderingError } from "@/lib/ordering"
 
 const letters = ["A", "B", "C", "D", "E", "F", "G", "H"]
@@ -54,13 +57,9 @@ export function HomeworkDownloadDialog({
     },
   })
 
-  useEffect(() => {
-    if (!open) setReadyId("")
-  }, [open])
-
-  useEffect(() => {
-    const source = detail.data
-    if (!open || !source || readyId === source.id) return
+  const source = detail.data
+  if (!open && readyId) setReadyId("")
+  if (open && source && readyId !== source.id) {
     const subject = source.questions[0]?.subject
     setTitle(source.title)
     setDescription(source.description ?? "")
@@ -69,7 +68,7 @@ export function HomeworkDownloadDialog({
     setQuestions(source.questions.map((question) => structuredClone(question)))
     setEditing(null)
     setReadyId(source.id)
-  }, [open, detail.data, bank, readyId])
+  }
 
   const file = useMutation({
     mutationFn: () => {
@@ -148,7 +147,8 @@ export function HomeworkDownloadDialog({
                       <div className="flex items-start gap-2">
                         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#e9f8e4] text-xs font-extrabold text-[#2f9d32]">{index + 1}</span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-[#8b938c]">{questionTypeLabel(bank, question.type)}</p>
+                          <div className="flex flex-wrap gap-1.5"><ScopeBadge scope={question.scope} /><VerificationBadge status={question.review_status} /></div>
+                <QuestionMetadata item={question} />
                           {editing === index ? (
                             <QuestionFields
                               question={question}
@@ -322,18 +322,17 @@ function QuestionPicker({
   const copy = homeworkCopy[locale]
   const bank = questionBankCopy[locale]
   const [name, setName] = useState("")
-  const [pageIndex, setPageIndex] = useState(1)
+  const [scope, setScope] = useState<ScopeSelection>("all")
   const questionName = useDebouncedValue(name, 300)
   const selected = new Set(selectedIds)
-  useEffect(() => { setPageIndex(1) }, [questionName])
+  const [pageIndex, setPageIndex] = useFilterPage([scope, questionName])
   const questions = useQuery({
-    queryKey: ["questions", "homework-download", questionName, pageIndex],
+    queryKey: ["questions", "homework-download", questionName, scope, pageIndex],
     enabled: true,
-    placeholderData: keepPreviousData,
     queryFn: () => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
-      return listQuestions({ page_index: pageIndex, page_size: 6, question_name: questionName, sort_by: "desc_created_at" }, token)
+      return listQuestions({ page_index: pageIndex, page_size: 6, question_name: questionName, scope: scope === "all" ? undefined : scope, sort_by: "desc_created_at" }, token)
     },
   })
   const result = questions.data
@@ -346,6 +345,7 @@ function QuestionPicker({
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#b0b7b0]" />
         <input value={name} placeholder={bank.searchPlaceholder} aria-label={bank.search} onChange={(event) => setName(event.target.value)} className="h-11 w-full rounded-xl bg-white pr-3 pl-10 text-sm font-medium outline-none" />
       </div>
+      <div className="mt-3 sm:max-w-52"><ScopeFilter value={scope} onChange={setScope} /></div>
       {questions.isError ? (
         <p className="mt-3 text-sm font-bold text-destructive">{translateError(locale, errorCode)} {errorCode === "UNAUTHORIZED" ? <Link href="/login" className="text-[#3b82f6]">{t.login.title}</Link> : null}</p>
       ) : questions.isPending ? (
@@ -357,7 +357,8 @@ function QuestionPicker({
           {result?.questions.map((question) => (
             <li key={question.id} className="flex items-start gap-2 rounded-xl bg-white px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-[#8b938c]">{questionTypeLabel(bank, question.type)}</p>
+                <div className="flex flex-wrap gap-1.5"><ScopeBadge scope={question.scope} /><VerificationBadge status={question.review_status} /></div>
+                <QuestionMetadata item={question} />
                 <p className="mt-0.5 text-sm font-bold text-[#1c1c1c]">{question.content.question}</p>
               </div>
               <Button type="button" size="icon-xs" variant={selected.has(question.id) ? "outline" : "default"} aria-label={copy.add} disabled={selected.has(question.id)} onClick={() => onAdd(question)}>

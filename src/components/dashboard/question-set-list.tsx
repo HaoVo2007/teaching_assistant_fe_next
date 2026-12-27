@@ -1,18 +1,20 @@
 "use client"
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, ChevronLeft, ChevronRight, Eye, MoreVertical, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
-import { QuestionFilterSelect, QuestionFilterSummary } from "@/components/dashboard/question-filters"
+import { QuestionFilterSelect, QuestionFilterSummary, useFilterPage } from "@/components/dashboard/question-filters"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { canManageQuestionSet, type ScopeSelection } from "@/lib/api/question-scope"
+import { QuestionSetMetadata, ScopeBadge, ScopeFilter, scopeFilterSummary } from "./question-scope"
 import { getToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
 import { type CreatedAtSort } from "@/lib/api/question"
@@ -37,25 +39,23 @@ export function QuestionSetList() {
   const copy = questionSetCopy[locale]
   const queryClient = useQueryClient()
   const [title, setTitle] = useState("")
+  const [scope, setScope] = useState<ScopeSelection>("all")
   const [pageSize, setPageSize] = useState(10)
-  const [pageIndex, setPageIndex] = useState(1)
   const [sortBy, setSortBy] = useState<CreatedAtSort>("desc_created_at")
   const setTitleQuery = useDebouncedValue(title, 300)
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<QuestionSetItem | null>(null)
 
-  useEffect(() => {
-    setPageIndex(1)
-  }, [setTitleQuery, pageSize, sortBy])
+  const [pageIndex, setPageIndex] = useFilterPage([scope, setTitleQuery, pageSize, sortBy])
 
   const query: QuestionSetListQuery = {
     page_index: pageIndex,
     page_size: pageSize,
     title: setTitleQuery,
+    scope: scope === "all" ? undefined : scope,
     sort_by: sortBy,
   }
   const sets = useQuery({
     queryKey: ["question-sets", query],
-    placeholderData: keepPreviousData,
     queryFn: () => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
@@ -67,15 +67,17 @@ export function QuestionSetList() {
   const trimmed = title.trim()
 
   const remove = useMutation({
-    mutationFn: (id: string) => {
+    mutationFn: (item: QuestionSetItem) => {
       const token = getToken()
       if (!token) throw new ApiRequestError("Unauthorized", "UNAUTHORIZED")
-      return deleteQuestionSet(id, token)
+      if (!canManageQuestionSet(item)) throw new ApiRequestError("Forbidden", "QUESTION_SET_FORBIDDEN")
+      return deleteQuestionSet(item.id, token)
     },
     onSuccess: () => {
       toast.success(copy.deleted)
       void queryClient.invalidateQueries({ queryKey: ["question-sets"] })
       void queryClient.invalidateQueries({ queryKey: ["question-set"] })
+      void queryClient.invalidateQueries({ queryKey: ["question-summary"] })
     },
     onError: (error) => {
       const code = error instanceof ApiRequestError ? error.code : undefined
@@ -123,6 +125,7 @@ export function QuestionSetList() {
               className="h-12 w-full rounded-2xl bg-[#f5f6f7] pr-4 pl-11 text-[15px] font-medium text-[#2c2c2c] outline-none placeholder:font-medium placeholder:text-[#b0b7b0]"
             />
           </div>
+          <ScopeFilter value={scope} onChange={setScope} />
           <QuestionFilterSelect
             inline
             label={copy.sort}
@@ -136,8 +139,8 @@ export function QuestionSetList() {
         </div>
         <QuestionFilterSummary
           className="mt-4"
-          filters={[trimmed ? { key: "title", label: copy.search, value: trimmed } : null]}
-          clear={{ label: copy.clear, onClick: () => setTitle("") }}
+          filters={[trimmed ? { key: "title", label: copy.search, value: trimmed } : null, scopeFilterSummary(locale, scope)]}
+          clear={{ label: copy.clear, onClick: () => { setTitle(""); setScope("all") } }}
         />
       </section>
 
@@ -175,12 +178,12 @@ export function QuestionSetList() {
         </div>
       ) : result && result.question_sets.length === 0 ? (
         <p className="rounded-[24px] border border-[#eef3ee] bg-white px-5 py-10 text-center font-bold text-[#8b938c]">
-          {trimmed ? copy.noMatch : copy.empty}
+          {trimmed || scope !== "all" ? copy.noMatch : copy.empty}
         </p>
       ) : result ? (
         <ul className={sets.isFetching ? "flex flex-col gap-4 opacity-60" : "flex flex-col gap-4"}>
           {result.question_sets.map((item) => (
-            <SetCard key={item.id} item={item} onDelete={() => setPendingDelete(item.id)} />
+            <SetCard key={item.id} item={item} onDelete={() => setPendingDelete(item)} />
           ))}
         </ul>
       ) : null}
@@ -239,8 +242,10 @@ function SetCard({ item, onDelete }: { item: QuestionSetItem; onDelete: () => vo
         <p className="text-lg font-extrabold text-[#1c1c1c]">{item.title}</p>
         <p className="mt-1 line-clamp-2 text-sm font-medium text-[#6b7280]">{item.description || copy.noDescription}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-semibold text-[#6b7280]">
+          <ScopeBadge scope={item.scope} />
           <span>{copy.questions.replace("{count}", String(item.questions?.length ?? 0))}</span>
         </div>
+        <QuestionSetMetadata item={item} />
       </div>
       <div className="flex shrink-0 flex-col items-end gap-2 lg:self-start">
         <div className="flex items-center gap-1">
@@ -248,7 +253,7 @@ function SetCard({ item, onDelete }: { item: QuestionSetItem; onDelete: () => vo
             <CalendarDays className="size-4" />
             {formatDay(item.created_at, locale)}
           </span>
-          <DropdownMenu>
+          {canManageQuestionSet(item) && <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={copy.edit} />}>
               <MoreVertical />
             </DropdownMenuTrigger>
@@ -262,7 +267,7 @@ function SetCard({ item, onDelete }: { item: QuestionSetItem; onDelete: () => vo
                 {copy.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </div>
         <Link href={`/dashboard/question-sets/${item.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
           <Eye />

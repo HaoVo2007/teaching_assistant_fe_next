@@ -33,11 +33,6 @@ export type ImportJob = {
   detail: string
 }
 
-export type OpenRoom = {
-  code: string
-  questionSet: string
-}
-
 export type SubmissionAnswer = {
   prompt: string
   student: string
@@ -144,11 +139,6 @@ export const importJob: ImportJob = {
   fileName: "ngan-hang-toan-lop-3.xlsx",
   status: "error",
   detail: "Dòng 12 thiếu đáp án đúng. File dừng ở dòng này, chưa ghi câu nào vào kho.",
-}
-
-export const openRoom: OpenRoom = {
-  code: "GS-1842",
-  questionSet: "Ôn tập Toán tuần 12",
 }
 
 export const submissions: SubmissionItem[] = [
