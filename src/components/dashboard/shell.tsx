@@ -1,7 +1,6 @@
 "use client"
 
 import {
-  BarChart3,
   Bell,
   BookOpen,
   FileText,
@@ -11,16 +10,15 @@ import {
   LogOut,
   Menu,
   School,
-  Settings,
   UserRound,
 } from "lucide-react"
-import Image from "next/image"
 import { useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { LanguageSwitch } from "@/components/language-switch"
-import { Button } from "@/components/ui/button"
+import { BrandLogo } from "@/components/brand-logo"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { clearToken, getAccountName, getValidToken, hasValidToken, subscribeToToken } from "@/lib/api/auth"
 import { ApiRequestError } from "@/lib/api/errors"
@@ -34,26 +32,16 @@ const items = [
   { href: "/dashboard/homeworks", key: "homework", icon: FileText },
   { href: "/dashboard/classes", key: "classes", icon: School },
   { href: "/dashboard/games", key: "games", icon: Gamepad2 },
-  { href: "", key: "stats", icon: BarChart3 },
-  { href: "", key: "settings", icon: Settings },
+  { href: "/dashboard/notifications", key: "notifications", icon: Bell },
 ] as const
 
 function Logo() {
   return (
     <Link
       href="/dashboard"
-      className="mx-auto block w-[78%] overflow-hidden"
-      style={{ aspectRatio: "1122 / 445" }}
+      className="mx-auto flex w-full items-center justify-center"
     >
-      <Image
-        src="/logo.png"
-        alt="Teaching Assignment"
-        width={1536}
-        height={1024}
-        priority
-        className="h-auto max-w-none"
-        style={{ width: "136.9%", marginLeft: "-18.8%", marginTop: "-21.4%" }}
-      />
+      <BrandLogo />
     </Link>
   )
 }
@@ -65,17 +53,8 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="flex flex-col gap-1">
       {items.map((item) => {
-        const active = item.href === "/dashboard/questions"
-          ? pathname.startsWith("/dashboard/questions")
-          : item.href === "/dashboard/classes"
-            ? pathname.startsWith("/dashboard/classes")
-            : item.href === "/dashboard/question-sets"
-              ? pathname.startsWith("/dashboard/question-sets")
-              : item.href === "/dashboard/homeworks"
-                ? pathname.startsWith("/dashboard/homeworks")
-                : item.key === "games"
-                  ? pathname.startsWith("/dashboard/games")
-                  : item.key === "home" && pathname === "/dashboard"
+        const active = pathname === item.href ||
+          (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"))
         const Icon = item.icon
         const className = cn(
           "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-bold",
@@ -87,13 +66,6 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             <span className="flex-1 text-left">{t.nav[item.key]}</span>
           </>
         )
-        if (!item.href) {
-          return (
-            <button key={item.key} type="button" className={className}>
-              {body}
-            </button>
-          )
-        }
         return (
           <Link key={item.key} href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={className}>
             {body}
@@ -153,7 +125,9 @@ function Crumb() {
           ? t.nav.homework
           : pathname.startsWith("/dashboard/games")
             ? t.nav.games
-            : t.nav.home
+            : pathname.startsWith("/dashboard/notifications")
+              ? t.nav.notifications
+              : t.nav.home
 
   return (
     <nav aria-label={t.dashboard.bankTitle} className="flex items-center gap-2 text-[13px] font-semibold text-[#9aa39a]">
@@ -246,6 +220,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     "/dashboard/games/tug-of-war",
     "/dashboard/games/territory-war",
     "/dashboard/games/head-motion-quiz",
+    "/dashboard/games/focus-island",
+    "/dashboard/games/focus-island/preview",
+    "/dashboard/games/focus-safari",
+    "/dashboard/games/focus-safari/preview",
     "/dashboard/games/lucky-fishing",
     "/dashboard/games/lucky-marble-race",
     "/dashboard/games/lucky-duck-race",
@@ -297,12 +275,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <Crumb />
           </div>
           <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" size="icon-sm" aria-label={t.nav.notifications} className="relative">
+            <Link href="/dashboard/notifications" aria-label={t.nav.notifications} className={buttonVariants({ variant: "outline", size: "icon-sm" })}>
               <Bell />
-              <span className="absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-[#ff4d4f] text-[10px] font-extrabold text-white">
-                2
-              </span>
-            </Button>
+            </Link>
             <LanguageSwitch variant="pill" />
           </div>
         </header>

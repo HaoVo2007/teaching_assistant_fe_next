@@ -331,7 +331,7 @@ export function QuestionBank() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-4">
-          <Image src="/common.png" alt="" width={128} height={128} className="size-28 object-contain" />
+          <Image src="/education-icons/headers/questions.webp" alt="" width={128} height={128} className="size-28 object-contain" />
           <div>
             <h1 className="text-[32px] leading-none font-extrabold text-[#1c1c1c]">{t.dashboard.bankTitle}</h1>
             <p className="mt-2 text-sm font-medium text-[#8b938c]">{copy.lead}</p>
@@ -794,7 +794,7 @@ function QuestionCard({
     >
       <div className="flex shrink-0 items-center gap-3">
         <Image
-          src={`/question_image/${item.subject}.png`}
+          src={`/education-icons/subjects/${item.subject}.webp`}
           alt={copy.subjects[item.subject]}
           width={64}
           height={64}

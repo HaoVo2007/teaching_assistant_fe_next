@@ -102,7 +102,7 @@ export function HomeworkList({ initialScope }: { initialScope: "class" | "public
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-4">
-          <Image src="/see_homework.png" alt="" width={128} height={128} className="size-24 object-contain" />
+          <Image src="/education-icons/headers/homework.webp" alt="" width={128} height={128} className="size-24 object-contain" />
           <div>
             <h1 className="text-[32px] leading-none font-extrabold text-[#1c1c1c]">{copy.title}</h1>
             <p className="mt-2 text-sm font-medium text-[#8b938c]">{copy.lead}</p>

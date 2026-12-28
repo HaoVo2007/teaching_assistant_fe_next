@@ -19,7 +19,7 @@
   padding: clamp(.5rem, 1.1vw, 1rem);
   background: radial-gradient(ellipse at top, #36578a, #182747 80%);
 }
-.backdrop { background: url("/game-covers/cartoon/head-motion-quiz.webp") center / cover no-repeat; }
+.backdrop { background: url("/game-covers/generated/canvas-style/head-motion-quiz.webp") center / cover no-repeat; }
 .arena, .result { width: min(100%, 78rem); align-self: center; min-width: 0; }
 .result {
   width: min(100%, 45rem);

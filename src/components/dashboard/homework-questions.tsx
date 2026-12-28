@@ -12,7 +12,7 @@ export function homeworkImage(id: string) {
   for (let index = 0; index < id.length; index += 1) {
     hash = (hash * 31 + id.charCodeAt(index)) >>> 0
   }
-  return `/homework_image/homework_${(hash % homeworkImageCount) + 1}.png`
+  return `/education-icons/homework/homework_${(hash % homeworkImageCount) + 1}.webp`
 }
 
 export function QuestionAnswer({ item, bank }: { item: Question; bank: QuestionBankCopy }) {

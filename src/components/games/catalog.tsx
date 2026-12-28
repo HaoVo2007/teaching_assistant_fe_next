@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, Dices, GraduationCap } from "lucide-react"
+import { ArrowRight, Dices, GraduationCap, Focus } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { buttonVariants } from "@/components/ui/button"
@@ -16,15 +16,15 @@ const randomGames = [
   { slug: "dino-chase", title: "dino", description: "dinoLead" },
   { slug: "hot-potato", title: "potato", description: "potatoLead" },
   { slug: "crazy-claw", title: "claw", description: "clawLead" },
-  { slug: "crazy-octopus", cover: "crazy-octopus-chase", title: "octopus", description: "octopusLead" },
-  { slug: "cat-and-mouse", cover: "cat-and-mouse-cartoon", title: "catMouse", description: "catMouseLead" },
-  { slug: "cowboy-lasso", cover: "cowboy-lasso-cartoon", title: "cowboy", description: "cowboyLead" },
+  { slug: "crazy-octopus", title: "octopus", description: "octopusLead" },
+  { slug: "cat-and-mouse", title: "catMouse", description: "catMouseLead" },
+  { slug: "cowboy-lasso", title: "cowboy", description: "cowboyLead" },
 ] as const
 
 type FeaturedGame = (typeof randomGames)[number]
 
 type GameCardProps = {
-  cover: FeaturedGame["slug"] | Extract<FeaturedGame, { cover: string }>["cover"] | "knowledge-journey-illustrated" | "tug-of-war-cartoon" | "head-motion-quiz" | "territory-war"
+  cover: FeaturedGame["slug"] | "knowledge-journey" | "tug-of-war" | "head-motion-quiz" | "territory-war" | "focus-island" | "focus-safari"
   title: string
   description: string
   href: string
@@ -37,7 +37,7 @@ function GameCard({ cover, title, description, href, action, eager }: GameCardPr
     <article className="flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[#c9ebed] bg-white shadow-sm">
       <div className="relative aspect-video overflow-hidden bg-[#dceff5]">
         <Image
-          src={`/game-covers/cartoon/${cover}.webp`}
+          src={`/game-covers/generated/canvas-style/${cover}.webp`}
           alt=""
           fill
           loading={eager ? "eager" : "lazy"}
@@ -58,7 +58,7 @@ function GameCard({ cover, title, description, href, action, eager }: GameCardPr
   )
 }
 
-export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" | "knowledge" }) {
+export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" | "knowledge" | "focus" }) {
   const { locale } = useLanguage()
   const copy = gamesCopy[locale]
 
@@ -66,7 +66,7 @@ export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" 
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-4">
-          <Image src="/games-owl.webp" alt="" width={128} height={128} className="size-24 object-contain" />
+          <Image src="/brand/mascot-games.webp" alt="" width={128} height={128} className="size-24 object-contain" />
           <div>
             <h1 className="text-[32px] leading-none font-extrabold text-[#1c1c1c]">{copy.title}</h1>
             <p className="mt-2 text-sm font-medium text-[#8b938c]">{copy.lead}</p>
@@ -77,12 +77,13 @@ export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" 
         <TabsList aria-label={copy.title} className="h-auto max-w-full flex-wrap gap-1 bg-white">
           <TabsTrigger value="random" className="py-2"><Dices aria-hidden="true"/>{copy.random}</TabsTrigger>
           <TabsTrigger value="knowledge" className="py-2"><GraduationCap aria-hidden="true"/>{copy.knowledge}</TabsTrigger>
+          <TabsTrigger value="focus" className="py-2"><Focus aria-hidden="true"/>{copy.focus}</TabsTrigger>
         </TabsList>
         <TabsContent value="random" className="grid max-w-[85rem] gap-5 lg:grid-cols-2">
           {randomGames.map((game, index) => (
             <GameCard
               key={game.slug}
-              cover={"cover" in game ? game.cover : game.slug}
+              cover={game.slug}
               title={copy[game.title]}
               description={copy[game.description]}
               href={`/dashboard/games/${game.slug}`}
@@ -93,7 +94,7 @@ export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" 
         </TabsContent>
         <TabsContent value="knowledge" className="grid max-w-[85rem] gap-5 lg:grid-cols-2">
           <GameCard
-            cover="knowledge-journey-illustrated"
+            cover="knowledge-journey"
             title={copy.journey}
             description={copy.journeyLead}
             href="/dashboard/games/knowledge-journey"
@@ -101,7 +102,7 @@ export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" 
             eager
           />
           <GameCard
-            cover="tug-of-war-cartoon"
+            cover="tug-of-war"
             title={copy.tug}
             description={copy.tugLead}
             href="/dashboard/games/tug-of-war"
@@ -122,6 +123,10 @@ export function GamesCatalog({ initialTab = "random" }: { initialTab?: "random" 
             href="/dashboard/games/head-motion-quiz"
             action={copy.openGame}
           />
+        </TabsContent>
+        <TabsContent value="focus" className="grid max-w-[85rem] gap-5 lg:grid-cols-2">
+          <GameCard cover="focus-island" title={copy.focusIsland} description={copy.focusIslandLead} href="/dashboard/games/focus-island" action={copy.openGame}/>
+          <GameCard cover="focus-safari" title={copy.focusSafari} description={copy.focusSafariLead} href="/dashboard/games/focus-safari" action={copy.openGame}/>
         </TabsContent>
       </Tabs>
     </div>

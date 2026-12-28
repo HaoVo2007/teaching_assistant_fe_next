@@ -89,7 +89,7 @@ export function ClassList() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-8">
-          <Image src="/classes.png" alt="" width={128} height={128} className="size-22 object-contain" />
+          <Image src="/education-icons/headers/classes.webp" alt="" width={128} height={128} className="size-22 object-contain" />
           <div>
             <h1 className="text-[32px] leading-none font-extrabold text-[#1c1c1c]">{copy.title}</h1>
             <p className="mt-2 text-sm font-medium text-[#8b938c]">{copy.lead}</p>
@@ -251,7 +251,7 @@ function ClassCard({ item, onEdit, onDelete }: { item: ClassItem; onEdit: () => 
         <img src={item.image} alt="" className="h-16 w-full rounded-2xl object-cover lg:h-28 lg:w-36 lg:shrink-0" />
       ) : (
         <Image
-          src="/class_image/class.png"
+          src="/education-icons/classes/class.webp"
           alt=""
           width={80}
           height={80}

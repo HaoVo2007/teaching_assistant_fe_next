@@ -24,9 +24,9 @@ export function FishingSetup({ initial, onStart, game = "fishing" }: { game?: "f
     dino: [copy.dinoSetup, copy.dinoEnter, "dino-chase"],
     potato: [copy.potatoSetup, copy.potatoEnter, "hot-potato"],
     claw: [copy.clawSetup, copy.clawEnter, "crazy-claw"],
-    cowboy: [copy.cowboySetup, copy.cowboyEnter, "cowboy-lasso-cartoon"],
-    catMouse: [copy.catMouseSetup, copy.catMouseEnter, "cat-and-mouse-cartoon"],
-    octopus: [copy.octopusSetup, copy.octopusEnter, "crazy-octopus-chase"],
+    cowboy: [copy.cowboySetup, copy.cowboyEnter, "cowboy-lasso"],
+    catMouse: [copy.catMouseSetup, copy.catMouseEnter, "cat-and-mouse"],
+    octopus: [copy.octopusSetup, copy.octopusEnter, "crazy-octopus"],
   }[game]
   const [classId, setClassId] = useState(initial?.classId ?? "")
   const [quantity, setQuantity] = useState<number | "all">(initial?.requestedTarget ?? (game === "fishing" ? "all" : 1))
@@ -46,7 +46,7 @@ export function FishingSetup({ initial, onStart, game = "fishing" }: { game?: "f
   return (
     <>
       <div className={`${styles.scene} ${styles.setupBackdrop}`} aria-hidden="true">
-        <Image src={`/game-covers/cartoon/${cover}.webp`} alt="" fill loading="eager" sizes="100vw" className="object-cover"/>
+        <Image src={`/game-covers/generated/canvas-style/${cover}.webp`} alt="" fill loading="eager" sizes="100vw" className="object-cover"/>
       </div>
       <form className={styles.setupCard} onSubmit={(event) => {
         event.preventDefault()

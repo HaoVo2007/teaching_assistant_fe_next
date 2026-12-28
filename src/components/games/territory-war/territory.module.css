@@ -3,7 +3,7 @@
 .header { position: relative; z-index: 2; flex: none; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto; align-items: center; }
 .header h1 { font-size: clamp(1rem,2.5vw,2.05rem); }
 .header > div:last-child { grid-column: 4; }
-.backdrop { background: #3f8e85 url("/game-covers/cartoon/territory-war.webp") center / cover no-repeat; }
+.backdrop { background: #3f8e85 url("/game-covers/generated/canvas-style/territory-war.webp") center / cover no-repeat; }
 .rules { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
 .rules li,.pane { min-width: 0; padding: .7rem .8rem; border: 1px solid #e2d5bf; border-radius: .85rem; background: #fffdf7; }
 .rules strong { color: #543153; font-weight: 900; }

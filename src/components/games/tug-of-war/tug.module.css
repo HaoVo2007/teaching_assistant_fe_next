@@ -10,7 +10,7 @@
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(#19385730, #1938570a 34%, #19385780),
-    url("/game-covers/cartoon/tug-of-war-cartoon.webp") center / cover no-repeat;
+    url("/game-covers/generated/canvas-style/tug-of-war.webp") center / cover no-repeat;
 }
 
 .setup {

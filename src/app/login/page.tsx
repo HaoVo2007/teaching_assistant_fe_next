@@ -2,13 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Lock, Mail } from "lucide-react"
-import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 import { LanguageSwitch } from "@/components/language-switch"
+import { BrandLogo } from "@/components/brand-logo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -46,7 +46,7 @@ export default function LoginPage() {
   return (
     <main
       className="flex min-h-svh items-center justify-center bg-cover bg-center bg-no-repeat px-6 py-10"
-      style={{ backgroundImage: "url('/login/background.jpg')" }}
+      style={{ backgroundImage: "url('/brand/login-landscape.webp')" }}
     >
       <section className="w-full max-w-[500px] rounded-[24px] bg-card px-8 py-10 shadow-xl">
         <LanguageSwitch />
@@ -84,20 +84,7 @@ function LoginForm() {
   return (
     <>
         <header className="mb-7 flex flex-col items-center text-center">
-          <div
-            className="w-[260px] max-w-full overflow-hidden"
-            style={{ aspectRatio: "1122 / 445" }}
-          >
-            <Image
-              src="/logo.png"
-              alt="Teaching Assignment"
-              width={1536}
-              height={1024}
-              priority
-              className="h-auto max-w-none"
-              style={{ width: "136.9%", marginLeft: "-18.8%", marginTop: "-21.4%" }}
-            />
-            </div>
+          <BrandLogo size="large" />
             <h1 className="mt-8 text-2xl font-bold leading-none uppercase">{t.login.title}</h1>
           <p className="mt-2 text-sm font-normal text-muted-foreground">
             {t.login.subtitle}

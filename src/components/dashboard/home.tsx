@@ -84,10 +84,10 @@ export function DashboardHome() {
             </div>
           </div>
           <Image
-            src="/home_work.png"
+            src="/brand/mascot-teacher.webp"
             alt=""
-            width={1402}
-            height={1122}
+            width={512}
+            height={512}
             sizes="(min-width: 1280px) 220px, (min-width: 640px) 160px, 1px"
             className="hidden h-auto max-h-42 w-[27%] max-w-[220px] shrink-0 object-contain drop-shadow-[0_14px_20px_#0e251d55] sm:block"
           />

@@ -31,7 +31,7 @@ function setImage(id: string) {
   for (let index = 0; index < id.length; index += 1) {
     hash = (hash * 31 + id.charCodeAt(index)) >>> 0
   }
-  return `/question_set_image/question_set_${(hash % setImageCount) + 1}.png`
+  return `/education-icons/question-sets/question_set_${(hash % setImageCount) + 1}.webp`
 }
 
 export function QuestionSetList() {
@@ -95,7 +95,7 @@ export function QuestionSetList() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-4">
-          <Image src="/question_set.png" alt="" width={128} height={128} className="size-28 object-contain" />
+          <Image src="/education-icons/headers/question-sets.webp" alt="" width={128} height={128} className="size-28 object-contain" />
           <div>
             <h1 className="text-[32px] leading-none font-extrabold text-[#1c1c1c]">{copy.title}</h1>
             <p className="mt-2 text-sm font-medium text-[#8b938c]">{copy.lead}</p>

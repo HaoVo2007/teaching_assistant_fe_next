@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { BarChart3, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Home, Lightbulb, List, Trophy } from "lucide-react"
+import Image from "next/image"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { MatchingPlay } from "./matching-play"
@@ -95,8 +96,8 @@ export function TakeHomework({ homeworkId }: { homeworkId: string }) {
 
         <section className="relative">
           <div className="relative h-48 overflow-hidden rounded-[28px] bg-[#8fd3ff] sm:h-64">
-            <img src="/homework_submission_image/background.png" alt="" className="absolute inset-0 h-full w-full object-cover" />
-            <img src="/home_work.png" alt="" className="pointer-events-none absolute bottom-0 left-1 h-40 w-auto object-contain sm:left-4 sm:h-60" />
+            <Image src="/brand/homework-landscape.webp" alt="" fill sizes="(min-width: 1200px) 1152px, 100vw" className="object-cover" />
+            <Image src="/brand/mascot-student.webp" alt="" width={512} height={512} sizes="(min-width: 640px) 240px, 160px" className="pointer-events-none absolute bottom-0 left-1 h-40 w-auto object-contain sm:left-4 sm:h-60" />
           </div>
           <div className="relative z-20 -mt-8 rounded-[24px] bg-white p-4 shadow-[0_10px_30px_rgba(40,80,40,0.08)] sm:absolute sm:top-4 sm:right-5 sm:bottom-4 sm:left-auto sm:mt-0 sm:w-[min(34rem,54%)] sm:overflow-auto sm:p-5">
             <div className="flex items-start gap-3">

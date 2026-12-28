@@ -1,0 +1,42 @@
+.game{min-height:100svh;padding:clamp(.6rem,1.7vw,1.5rem);gap:1rem;color:#344d39;background:radial-gradient(ellipse at 25% 0%,#d1e8d2,#b7d5b0 45%,#8eab76)}
+.game[data-presenting]{position:fixed;inset:0;overflow:auto;z-index:100}
+.game .header{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
+.header h1{font-size:clamp(1.3rem,2.7vw,2.7rem)}
+.workspace{width:min(100%,1450px);margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,290px);align-items:start;gap:1rem}
+.panel{min-width:0;display:grid;gap:.8rem;padding:.85rem;background:#fff9e9;border:2px solid #ddc58b;border-radius:1.15rem;box-shadow:0 5px 0 #7c774b55,0 9px 22px #537e4e29}
+.panel h2{font-size:1.2rem;font-weight:900;color:#4c6840}
+.top{display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start}
+.top p,.hint{font-size:.82rem;line-height:1.45;color:#656f52}
+.stats{display:flex;gap:.3rem;flex-wrap:wrap;justify-content:flex-end;font-size:.73rem;font-weight:800;white-space:nowrap}
+.stats span{background:#e4ebcd;border-radius:.5rem;padding:.25rem .5rem}
+.canvas{overflow:hidden;border-radius:.8rem;border:1px solid #afb77a;background:#ccd4a2}
+.canvas canvas{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.field{display:grid;gap:.4rem;font-size:.85rem;font-weight:800}
+.field>span{display:flex;justify-content:space-between;align-items:center}
+.field select{width:100%;min-width:0;color:#43573a;background:#fffdf5;border:1px solid #ced6ae;border-radius:.6rem;padding:.5rem}
+.field input[type=range]{width:100%;accent-color:#6a9e51}
+.check{display:flex;gap:.5rem;align-items:center;font-size:.85rem;font-weight:800}
+.check input{accent-color:#6a9e51}
+.progress{display:flex;gap:.6rem;align-items:center;font-weight:800;font-size:.8rem}
+.progress progress{flex:1;min-width:0;accent-color:#6a9e51}
+.panel>a,.panel>button{min-height:2.4rem;font-size:.85rem;text-align:center;justify-content:center}
+@media(max-width:850px){.workspace{grid-template-columns:1fr;max-width:780px}.workspace aside{grid-template-columns:repeat(2,minmax(0,1fr))}.top{flex-wrap:wrap}}
+@media(max-width:550px){.game .header{grid-template-columns:auto 1fr}.header h1{grid-row:1;grid-column:1/-1}.workspace aside{grid-template-columns:1fr}.panel{padding:.65rem}}
+@media(max-width:550px){.header>a{grid-column:1;grid-row:2}.header>div{grid-column:2;grid-row:2}}
+.collection{display:flex;grid-column:1/-1;justify-content:center;gap:.45rem;flex-wrap:wrap;font-size:.79rem;color:#53663c}
+.collection span{padding:.35rem .6rem;border-radius:.6rem;background:#e8edcf;border:1px solid #d3dcb0}.collection b{font-variant-numeric:tabular-nums}
+.book{display:grid;gap:.7rem;background:#fff9e9;border:2px solid #ddc58b;border-radius:1rem;padding:.8rem;box-shadow:0 4px 0 #7c774b55}
+.book h2{font-size:1.1rem;font-weight:900;color:#4c6840}
+.bookGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}
+.animalCard{overflow:hidden;min-width:0;background:#f6f1dc;border:1px solid #d1d7ab;border-radius:.7rem;display:flex;flex-direction:column}
+.animalCard[data-rarity=rare]{border-color:#91b2e0}.animalCard[data-rarity=epic]{border-color:#b998d1}.animalCard[data-rarity=legendary]{border-color:#d6b362}
+.portrait{aspect-ratio:16/9;background:#e6e6cb;overflow:hidden}.portrait canvas{display:block;width:100%;height:auto}.unknown{height:100%;display:grid;place-items:center;color:#899675;font-size:2.2rem;font-weight:900}
+.animalMeta{padding:.4rem .45rem;display:grid;gap:.1rem;font-size:.73rem}.animalMeta b{font-weight:850}.animalMeta span{font-size:.65rem;color:#778257}.animalCard[data-rarity=rare] .animalMeta span{color:#406da6}.animalCard[data-rarity=epic] .animalMeta span{color:#865bad}.animalCard[data-rarity=legendary] .animalMeta span{color:#a16a21}
+.animalCard p{font-size:.68rem;line-height:1.35;color:#636c51;padding:0 .45rem .45rem}
+@media(max-width:680px){.bookGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:440px){.bookGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.testPanel{display:grid;gap:.7rem;border-top:1px solid #dcd7b6;padding-top:.8rem}
+.rareGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}.rareInfo{padding:.5rem;background:#eeeacf;border-radius:.5rem;font-size:.75rem;display:grid;gap:.15rem}.rareInfo small{color:#727b56;font-size:.68rem}.rareInfo span{color:#557749;font-size:.68rem}
+.buttonRow{display:flex;gap:.4rem;flex-wrap:wrap}.buttonRow button{font-size:.76rem;min-height:2rem;flex:1}
+.animalCard[data-rarity=mythic]{border-color:#dc8a50}.animalCard[data-rarity=mythic] .animalMeta span{color:#b65228}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.45rem;margin:.8rem 0}.gallery button{cursor:pointer;text-align:left}.gallery button[aria-pressed=true]{outline:2px solid #456eaa;outline-offset:2px}
